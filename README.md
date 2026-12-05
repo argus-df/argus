@@ -18,4 +18,5 @@ automatiquement dans la CI.
 
 ## Avancement
 
-- Phase 0 — vérification technique : voir [docs/phase0.md](docs/phase0.md).
+- Phase 0 — vérification technique : [docs/phase0.md](docs/phase0.md).
+- Phase 1 — socle (comptes, habilitations, dossiers, preuves, journal, CLI) : [docs/phase1.md](docs/phase1.md).

@@ -1,4 +1,4 @@
-name: Phase 0 - lecture RAW et E01
+name: CI
 
 on:
   push:
