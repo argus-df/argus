@@ -44,6 +44,12 @@ EOF
   sync
 }
 
+part_loop() {  # $1 = image, $2 = numéro de partition -> périphérique en boucle
+  local start sectors
+  read -r start sectors < <(partx -g -n "$2" -o START,SECTORS "$1")
+  losetup --show -f -o $((start * 512)) --sizelimit $((sectors * 512)) "$1"
+}
+
 build_disk() {  # $1 = nom, $2 = mbr|gpt
   local img="$OUT/$1.raw"
   rm -f "$img"
@@ -55,21 +61,22 @@ build_disk() {  # $1 = nom, $2 = mbr|gpt
       -n 1:2048:+64M -t 1:8300 -c 1:ARGUS-EXT4 -u 1:41524755-5300-4000-8000-000000000002 \
       -n 2:0:0 -t 2:0700 -c 2:ARGUS-EXFAT -u 2:41524755-5300-4000-8000-000000000003 "$img"
   fi
-  local loop
-  loop=$(losetup -P --show -f "$img")
-  udevadm settle || true
+  local p1 p2 start2
+  p1=$(part_loop "$img" 1)
+  p2=$(part_loop "$img" 2)
+  start2=$(partx -g -n 2 -o START "$img" | tr -d ' ')
   if [ "$2" = mbr ]; then
-    mkfs.vfat -F 32 -n ARGUSFAT32 -i 41524755 "${loop}p1" >/dev/null
-    mount -o utf8 "${loop}p1" "$MNT" && populate "$MNT" && umount "$MNT"
-    mkntfs -Q -q -L ARGUS-NTFS "${loop}p2"
-    ntfs-3g -o streams_interface=xattr "${loop}p2" "$MNT" && populate "$MNT" 1 && umount "$MNT"
+    mkfs.vfat -F 32 -n ARGUSFAT32 -i 41524755 -h 2048 "$p1" >/dev/null
+    mount -o utf8 "$p1" "$MNT" && populate "$MNT" && umount "$MNT"
+    mkntfs -Q -q -L ARGUS-NTFS -p "$start2" -H 255 -S 63 "$p2"
+    ntfs-3g -o streams_interface=xattr "$p2" "$MNT" && populate "$MNT" 1 && umount "$MNT"
   else
-    mkfs.ext4 -q -L ARGUS-EXT4 -U 41524755-5300-4000-8000-0000000000e4 "${loop}p1"
-    mount "${loop}p1" "$MNT" && populate "$MNT" && umount "$MNT"
-    mkfs.exfat -L ARGUSEXFAT "${loop}p2" >/dev/null
-    (mount -t exfat "${loop}p2" "$MNT" || mount.exfat-fuse "${loop}p2" "$MNT") && populate "$MNT" && umount "$MNT"
+    mkfs.ext4 -q -L ARGUS-EXT4 -U 41524755-5300-4000-8000-0000000000e4 "$p1"
+    mount "$p1" "$MNT" && populate "$MNT" && umount "$MNT"
+    mkfs.exfat -L ARGUSEXFAT "$p2" >/dev/null
+    (mount -t exfat "$p2" "$MNT" || mount.exfat-fuse "$p2" "$MNT") && populate "$MNT" && umount "$MNT"
   fi
-  losetup -d "$loop"
+  losetup -d "$p1" "$p2"
 }
 
 references() {  # $1 = chemin de l'image
