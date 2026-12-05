@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Images générées : reproductibles par les scripts, jamais versionnées
+tests/data/
+*.raw
+*.E01
+*.E0?
