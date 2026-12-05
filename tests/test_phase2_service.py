@@ -57,6 +57,9 @@ ACTIONS = {
     "files": lambda ws, a: analysis.files(ws.db, a, CASE, "E-01"),
     "partitions": lambda ws, a: analysis.partitions(ws.db, a, CASE, "E-01"),
     "search": lambda ws, a: analysis.search(ws.db, a, CASE, "E-01", keyword="x"),
+    "file": lambda ws, a: analysis.file_detail(ws.db, a, CASE, "E-01", 1),
+    "extract": lambda ws, a: analysis.extract(ws.db, a, CASE, "E-01", 1, ws.paths.home / "sortie"),
+    "export": lambda ws, a: analysis.export(ws.db, a, CASE, "E-01", ws.paths.home / "export.json"),
 }
 
 
