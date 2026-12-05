@@ -170,10 +170,20 @@ def _ns(meta, name: str) -> int:
     return int(getattr(meta, name) or 0) * 1_000_000_000 + int(getattr(meta, f"{name}_nano", 0) or 0)
 
 
-def _nodes_for(f: pytsk3.File, parent: str, is_ntfs: bool) -> list[Node]:
+def _nodes_for(fs: pytsk3.FS_Info, f: pytsk3.File, parent: str, is_ntfs: bool) -> list[Node]:
     info = f.info
     name = _text(info.name.name)
     meta = info.meta
+    if meta is None and int(info.name.meta_addr) != 0:
+        # pytsk3 ne charge pas les métadonnées des noms non alloués (fichiers supprimés,
+        # orphelins) ; fls le fait. On recharge l'inode pour obtenir le même résultat.
+        try:
+            f_meta = fs.open_meta(inode=int(info.name.meta_addr))
+        except OSError:
+            f_meta = None
+        if f_meta is not None and f_meta.info.meta is not None:
+            meta = f_meta.info.meta
+            f = f_meta
     base = dict(
         parent=parent,
         name=name,
@@ -232,7 +242,7 @@ def walk(fs: pytsk3.FS_Info) -> Iterator[Node]:
             name = _text(f.info.name.name)
             if name in (".", ".."):
                 continue
-            yield from _nodes_for(f, parent, is_ntfs)
+            yield from _nodes_for(fs, f, parent, is_ntfs)
             meta = f.info.meta
             if meta is None or int(meta.type) not in DIR_META_TYPES:
                 continue

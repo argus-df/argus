@@ -14,12 +14,21 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+      - name: Version de TSK embarquée par pytsk3
+        id: tsk
+        run: echo "version=$(uv run python -c 'import pytsk3; print(pytsk3.TSK_VERSION_STR)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../tsk
+          key: tsk-${{ steps.tsk.outputs.version }}-${{ runner.os }}-v1
+      - name: Outils TSK de référence (même version)
+        run: bash scripts/build_sleuthkit.sh ${{ steps.tsk.outputs.version }} ${{ github.workspace }}/../tsk
       - name: E01 de l'image FAT16 (phase 0)
         run: sudo bash scripts/make_ewf_images.sh
       - name: Corpus de fichiers connus
         run: uv run --with pillow --no-project python scripts/make_corpus.py /tmp/corpus/files
       - name: Disques MBR et GPT, sorties mmls, fls et icat
-        run: sudo bash scripts/make_disk_images.sh /tmp/corpus/files tests/data/disks
+        run: sudo TSK_PREFIX=${{ github.workspace }}/../tsk bash scripts/make_disk_images.sh /tmp/corpus/files tests/data/disks
       - name: Afficher les références
         run: |
           cat tests/data/disks/tsk-version.txt
@@ -27,6 +36,7 @@ jobs:
             echo "=== $f"; cat "$f"
           done
           for f in tests/data/disks/*.body.txt; do echo "=== $f"; head -40 "$f"; done
+          for f in tests/data/disks/*.icat.json; do echo "=== $f"; cat "$f"; done
       - uses: actions/upload-artifact@v4
         with:
           name: reference-images

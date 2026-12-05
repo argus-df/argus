@@ -11,7 +11,7 @@
 # fichier : c'est la référence à laquelle ARGUS est comparé.
 #
 # Linux uniquement, à lancer en root (montages en boucle).
-# Usage : sudo bash scripts/make_disk_images.sh <corpus> <sortie>
+# Usage : sudo TSK_PREFIX=/opt/tsk bash scripts/make_disk_images.sh <corpus> <sortie>
 set -euo pipefail
 
 CORPUS=$(realpath "$1")
@@ -20,9 +20,18 @@ MANIFEST="$(dirname "$CORPUS")/corpus.json"
 MNT=$(mktemp -d)
 mkdir -p "$OUT"
 
+# Outils TSK de référence : ceux de TSK_PREFIX (même version que celle embarquée par
+# pytsk3, voir scripts/build_sleuthkit.sh), sinon ceux de la distribution.
+if [ -n "${TSK_PREFIX:-}" ]; then
+  export PATH="$TSK_PREFIX/bin:$PATH"
+  export LD_LIBRARY_PATH="$TSK_PREFIX/lib:${LD_LIBRARY_PATH:-}"
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq sleuthkit ntfs-3g exfatprogs exfat-fuse dosfstools e2fsprogs gdisk fdisk ewf-tools attr >/dev/null
+apt-get install -y -qq ntfs-3g exfatprogs exfat-fuse dosfstools e2fsprogs gdisk fdisk ewf-tools attr >/dev/null
+
+command -v mmls >/dev/null || apt-get install -y -qq sleuthkit >/dev/null
 
 populate() {  # $1 = point de montage, $2 = 1 pour ajouter le flux alternatif NTFS
   cp -r --preserve=timestamps "$CORPUS"/. "$1"/

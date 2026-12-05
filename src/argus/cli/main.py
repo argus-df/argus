@@ -19,10 +19,11 @@ from rich.table import Table
 
 from argus import __version__
 from argus.config import Paths, resolve_paths
+from argus.core import clock
 from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
-from argus.services import accounts, audit_service, cases, evidence, setup
+from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 
 app = typer.Typer(help="ARGUS - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
@@ -387,6 +388,171 @@ def evidence_verify(number: str, label: Annotated[str | None, typer.Argument()] 
                 console.print(f"  obtenu  SHA-256 : {r.actual_sha256}")
     if not all(r.ok for r in results):
         raise typer.Exit(IntegrityFailure.exit_code)
+
+
+# --- Analyse disque (phase 2) ---------------------------------------------------
+
+
+def file_row(f, parts_by_id: dict | None = None) -> dict:
+    return {
+        "id": f.id,
+        "partition": parts_by_id.get(f.partition_id) if parts_by_id else None,
+        "chemin": f.path + (f":{f.stream}" if f.stream else ""),
+        "inode": f.inode,
+        "type": f.type_letters,
+        "supprime": f.deleted,
+        "realloue": f.realloc,
+        "taille": f.size,
+        "mode": f.mode,
+        "modifie": clock.iso_ns(f.mtime_ns),
+        "accede": clock.iso_ns(f.atime_ns),
+        "change": clock.iso_ns(f.ctime_ns),
+        "cree": clock.iso_ns(f.crtime_ns),
+        "sha256": f.sha256,
+        "type_reel": f.real_type,
+        "extension_coherente": f.coherent,
+        "verdict_type": f.type_reason,
+        "exif": json.loads(f.exif) if f.exif else None,
+        "erreur": f.error,
+    }
+
+
+@evidence_app.command("analyze")
+@handle_errors
+def evidence_analyze(number: str, label: str) -> None:
+    """Revérifie l'empreinte de la preuve puis indexe partitions et fichiers."""
+    with open_db() as db:
+        result = analysis.analyze(db, current_actor(db), number, label)
+        parts = analysis.partitions(db, current_actor(db), number, label)[1]
+    console.print(f"[green]Analyse {result.id} terminée[/green] : empreinte revérifiée, {result.file_count} entrées.")
+    console.print(f"  Table de partitions : {result.vs_type or 'aucune (volume seul)'} ; TSK {result.tsk_version}")
+    for p in parts:
+        if p.kind in ("allouee", "volume"):
+            console.print(f"  Partition {p.addr} ({p.description}) : {p.fs_type or p.fs_error}")
+    errors = json.loads(result.errors)
+    if errors:
+        console.print(f"[yellow]{len(errors)} erreur(s) de lecture, voir « evidence files --json »[/yellow]")
+
+
+@evidence_app.command("partitions")
+@handle_errors
+def evidence_partitions(number: str, label: str, as_json: JsonOpt = False) -> None:
+    """Table de partitions de la preuve (format de mmls)."""
+    with open_db() as db:
+        result, parts = analysis.partitions(db, current_actor(db), number, label)
+    rows = [
+        {
+            "numero": p.addr, "emplacement": p.slot, "debut": p.start, "longueur": p.length,
+            "description": p.description, "nature": p.kind, "systeme_de_fichiers": p.fs_type, "erreur": p.fs_error,
+        }  # fmt: skip
+        for p in parts
+    ]
+    if as_json:
+        return emit_json({"table": result.vs_type, "partitions": rows})
+    console.print(result.vs_type or "Aucune table de partitions (volume seul)")
+    table = Table("N°", "Emplacement", "Début", "Longueur", "Description", "Système de fichiers")
+    for r in rows:
+        table.add_row(str(r["numero"]), r["emplacement"], str(r["debut"]), str(r["longueur"]), r["description"],
+                      r["systeme_de_fichiers"] or r["erreur"] or "")  # fmt: skip
+    console.print(table)
+
+
+@evidence_app.command("files")
+@handle_errors
+def evidence_files(
+    number: str,
+    label: str,
+    chemin: Annotated[str | None, typer.Option(help="Préfixe de chemin.")] = None,
+    partition: Annotated[int | None, typer.Option(help="Numéro de partition (colonne N° de « partitions »).")] = None,
+    supprimes: Annotated[bool, typer.Option("--supprimes", help="Fichiers supprimés seulement.")] = False,
+    incoherents: Annotated[bool, typer.Option("--incoherents", help="Extensions incohérentes seulement.")] = False,
+    type_reel: Annotated[str | None, typer.Option("--type", help="Type réel (jpeg, pdf, texte...).")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Arborescence indexée : MACB, inode, état, type réel."""
+    flt = analysis.FileFilter(chemin, partition, supprimes, incoherents, type_reel)
+    with open_db() as db:
+        actor = current_actor(db)
+        items = analysis.files(db, actor, number, label, flt)
+        parts = {p.id: p.addr for p in analysis.partitions(db, actor, number, label)[1]} if items else {}
+    rows = [file_row(f, parts) for f in items]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Id", "P.", "Type", "Chemin", "Inode", "Taille", "Modifié (UTC)", "Type réel")
+    for r in rows:
+        name = r["chemin"] + (" [red](supprimé)[/red]" if r["supprime"] else "")
+        real = (r["type_reel"] or "") + (" [red]≠ extension[/red]" if r["extension_coherente"] is False else "")
+        table.add_row(str(r["id"]), str(r["partition"]), r["type"], name, r["inode"], str(r["taille"]),
+                      (r["modifie"] or "")[:19], real)  # fmt: skip
+    console.print(table)
+    console.print(f"{len(rows)} entrée(s)")
+
+
+@evidence_app.command("file")
+@handle_errors
+def evidence_file(number: str, label: str, file_id: int, as_json: JsonOpt = False) -> None:
+    """Détail d'une entrée : horodatages MACB, empreinte, type réel, EXIF."""
+    with open_db() as db:
+        f, part = analysis.file_detail(db, current_actor(db), number, label, file_id)
+    row = file_row(f) | {"partition": part.addr, "systeme_de_fichiers": part.fs_type}
+    if as_json:
+        return emit_json(row)
+    for key, value in row.items():
+        if value is not None:
+            console.print(f"  {key:<20} {value}")
+
+
+@evidence_app.command("extract")
+@handle_errors
+def evidence_extract(
+    number: str,
+    label: str,
+    file_id: int,
+    vers: Annotated[Path, typer.Option(help="Dossier de destination.")],
+) -> None:
+    """Extrait un fichier avec sa fiche de provenance (image, partition, offset, inode, empreinte)."""
+    with open_db() as db:
+        result = analysis.extract(db, current_actor(db), number, label, file_id, vers)
+    console.print(f"Extrait : {result.path}")
+    console.print(f"  SHA-256 : {result.sha256}")
+    console.print(f"  Provenance : {result.provenance_path}")
+    if result.concordant is False:
+        console.print("[red]Le contenu extrait diffère de l'index : l'image a changé depuis l'analyse.[/red]")
+        raise typer.Exit(IntegrityFailure.exit_code)
+    if result.concordant is None:
+        console.print("[yellow]Fichier supprimé : intégrité du contenu non établie (voir la fiche).[/yellow]")
+
+
+@evidence_app.command("search")
+@handle_errors
+def evidence_search(
+    number: str,
+    label: str,
+    mot_cle: Annotated[str | None, typer.Option("--mot-cle", help="Mot-clé (noms et contenus).")] = None,
+    empreintes: Annotated[Path | None, typer.Option(help="Fichier de SHA-256 connus, un par ligne.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Recherche par mot-clé ou par liste d'empreintes connues."""
+    hashes = analysis.load_hash_list(empreintes) if empreintes else None
+    with open_db() as db:
+        hits = analysis.search(db, current_actor(db), number, label, mot_cle, hashes)
+    rows = [file_row(h.file) | {"motif": h.reason} for h in hits]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Id", "Chemin", "Motif", "SHA-256")
+    for r in rows:
+        table.add_row(str(r["id"]), r["chemin"], r["motif"], (r["sha256"] or "")[:16])
+    console.print(table)
+    console.print(f"{len(rows)} résultat(s)")
+
+
+@evidence_app.command("export")
+@handle_errors
+def evidence_export(number: str, label: str, vers: Annotated[Path, typer.Option(help="Fichier JSON à créer.")]) -> None:
+    """Exporte la dernière analyse en JSON (reproductible hors bloc « execution »)."""
+    with open_db() as db:
+        dest = analysis.export(db, current_actor(db), number, label, vers)
+    console.print(f"Export écrit : {dest}")
 
 
 # --- Journal -----------------------------------------------------------------
