@@ -228,11 +228,16 @@ def test_index_matches_sleuthkit(workspace, image):
         assert ours == ref
         icat = json.loads((DISKS / f"{name}.p{start}.icat.json").read_text(encoding="utf-8"))
         indexed = {
-            f"{r.inode}\t{r.path}" + (f":{r.stream}" if r.stream else ""): r.sha256
+            f"{r.inode}\t{r.path}" + (f":{r.stream}" if r.stream else ""): r
             for r in records
-            if r.partition_id == part.id and r.fls_line.startswith("r/r ")
+            if r.partition_id == part.id and r.fls_line.startswith("r/r ") and not r.deleted
         }
-        assert indexed == {k: v["sha256"] for k, v in icat.items()}
+        assert indexed.keys() == icat.keys()
+        for key, rec in indexed.items():
+            if icat[key]["size"] == rec.size:
+                assert rec.sha256 == icat[key]["sha256"], key
+            else:  # restitution incomplète (flux creux) : pas d'empreinte, erreur signalée
+                assert rec.sha256 is None and "ne restitue plus rien" in rec.error, key
 
 
 @needs_disks

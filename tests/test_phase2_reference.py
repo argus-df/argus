@@ -79,12 +79,17 @@ def test_macb_match_body_file(name, start):
 
 @pytest.mark.parametrize(("name", "start"), PARTS, ids=PART_IDS)
 def test_content_matches_icat(name, start):
+    """Octets restitués identiques à icat ; une restitution incomplète est signalée, jamais masquée."""
     fs, _ = _fs(name, start)
     ref = json.loads((DISKS / f"{name}.p{start}.icat.json").read_text(encoding="utf-8"))
     ours = {}
     for node in tree.walk(fs):
         if node.fls_line().startswith("r/r ") and not node.deleted:
-            ours[f"{node.inode}\t{node.display_path}"] = {"size": node.size, "sha256": node.sha256()}
+            data = b"".join(node.iter_content(strict=False))
+            ours[f"{node.inode}\t{node.display_path}"] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            if len(data) < node.size:
+                with pytest.raises(OSError, match="ne restitue plus rien"):
+                    node.sha256()
     assert ours == ref
 
 

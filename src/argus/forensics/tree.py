@@ -207,8 +207,9 @@ def _nodes_for(fs: pytsk3.FS_Info, f: pytsk3.File, parent: str, is_ntfs: bool) -
         meta_type=int(meta.type),
         meta_alloc=bool(int(meta.flags) & META_ALLOC),
         mode=int(meta.mode),
-        uid=int(meta.uid),
-        gid=int(meta.gid),
+        # uid_t est non signé dans TSK ; pytsk3 le rend signé sous Windows (-1 au lieu de 4294967295).
+        uid=int(meta.uid) & 0xFFFFFFFF,
+        gid=int(meta.gid) & 0xFFFFFFFF,
         atime_ns=_ns(meta, "atime"),
         mtime_ns=_ns(meta, "mtime"),
         ctime_ns=_ns(meta, "ctime"),

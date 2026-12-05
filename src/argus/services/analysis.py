@@ -103,7 +103,7 @@ def _file_record(node: tree.Node, analysis: Analysis, part: PartitionRecord, err
         mtime_ns=node.mtime_ns,
         ctime_ns=node.ctime_ns,
         crtime_ns=node.crtime_ns,
-        extension=signatures.extension_of(node.name),
+        extension=signatures.extension_of(node.stream or node.name),
         fls_line=node.fls_line(),
         body_line=node.body_line(),
     )
@@ -120,7 +120,8 @@ def _file_record(node: tree.Node, analysis: Analysis, part: PartitionRecord, err
         else:
             head = node.head(HEAD_BYTES)
             rec.sha256 = node.sha256()
-        verdict = signatures.verdict(node.name, head)
+        # Un flux NTFS se juge sur son propre nom, pas sur l'extension du fichier qui le porte.
+        verdict = signatures.verdict(node.stream or node.name, head)
         rec.real_type, rec.coherent, rec.type_reason = verdict.kind, verdict.coherent, verdict.reason
         if node.deleted:
             rec.type_reason += " (fichier supprimé : début du contenu seulement)"
