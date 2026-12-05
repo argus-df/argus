@@ -66,11 +66,15 @@ class VolumeSystem:
 
 
 def _slot(part, kind: str) -> str:
+    """Colonne « Slot » de mmls : dépend de la présence d'un numéro de table et d'emplacement."""
+    table, slot = int(part.table_num), int(part.slot_num)
     if kind == META:
         return "Meta"
-    if kind == UNALLOC:
+    if slot == -1:
         return "-------"
-    return f"{part.table_num:03d}:{part.slot_num:03d}"
+    if table == -1:
+        return f"{slot:03d}"
+    return f"{table:03d}:{slot:03d}"
 
 
 def read_volume_system(img: pytsk3.Img_Info) -> VolumeSystem:

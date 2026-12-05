@@ -77,3 +77,23 @@ def resolve_home(tmp_path: Path):
     from argus.config import resolve_paths
 
     return resolve_paths(tmp_path / "home")
+
+
+# --- Phase 2 : disques de référence produits en CI (scripts/make_disk_images.sh) --
+
+DISKS = DATA / "disks"
+HAS_DISKS = (DISKS / "corpus.json").is_file()
+needs_disks = pytest.mark.skipif(not HAS_DISKS, reason="disques de référence absents (produits en CI sous Linux)")
+
+
+def corpus() -> dict:
+    return json.loads((DISKS / "corpus.json").read_text(encoding="utf-8"))
+
+
+def reference_partitions() -> list[tuple[str, int]]:
+    """(image, secteur de début) de chaque partition allouée selon mmls."""
+    found = []
+    for mmls in sorted(DISKS.glob("*.mmls.txt")) if HAS_DISKS else []:
+        for start in (int(p.name.split(".p")[1].split(".")[0]) for p in DISKS.glob(f"{mmls.name[:-9]}.p*.fls.txt")):
+            found.append((mmls.name[:-9], start))
+    return sorted(found)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -130,3 +130,79 @@ class AuditSeal(Base):
     signer: Mapped[str] = mapped_column(String(64))
     signature: Mapped[str] = mapped_column(String(128))
     key_fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+# --- Phase 2 : analyse disque -------------------------------------------------
+
+
+class Analysis(Base):
+    """Une analyse (indexation) d'une preuve, précédée d'une revérification de son empreinte."""
+
+    __tablename__ = "analyses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evidence_id: Mapped[int] = mapped_column(ForeignKey("evidence.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[str] = mapped_column(String(32))
+    finished_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | terminee | echec
+    image_sha256: Mapped[str] = mapped_column(String(64))
+    argus_version: Mapped[str] = mapped_column(String(32))
+    tsk_version: Mapped[str] = mapped_column(String(32))
+    vs_type: Mapped[str | None] = mapped_column(String(64), default=None)
+    file_count: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON
+
+
+class PartitionRecord(Base):
+    """Une ligne de la table de partitions (allouée, non allouée ou méta), comme mmls."""
+
+    __tablename__ = "partitions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), index=True)
+    addr: Mapped[int] = mapped_column(Integer)  # -1 : volume sans table de partitions
+    slot: Mapped[str] = mapped_column(String(16))
+    start: Mapped[int] = mapped_column(BigInteger)  # secteurs
+    length: Mapped[int] = mapped_column(BigInteger)  # secteurs
+    sector_size: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(16))  # allouee | non_allouee | meta | volume
+    fs_type: Mapped[str | None] = mapped_column(String(32), default=None)
+    fs_error: Mapped[str | None] = mapped_column(Text, default=None)
+    mmls_line: Mapped[str | None] = mapped_column(Text, default=None)
+
+
+class FileRecord(Base):
+    """Une entrée de système de fichiers (ou un flux NTFS), comme une ligne de fls."""
+
+    __tablename__ = "files"
+    __table_args__ = (Index("ix_files_analysis_sha256", "analysis_id", "sha256"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), index=True)
+    partition_id: Mapped[int] = mapped_column(ForeignKey("partitions.id"))
+    path: Mapped[str] = mapped_column(Text)  # sans « / » initial, flux NTFS non compris
+    name: Mapped[str] = mapped_column(Text)
+    stream: Mapped[str | None] = mapped_column(Text, default=None)
+    inode: Mapped[str] = mapped_column(String(64))  # adresse, ou adresse-type-id sur NTFS
+    meta_addr: Mapped[int] = mapped_column(BigInteger)
+    attr_type: Mapped[int | None] = mapped_column(Integer, default=None)
+    attr_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    type_letters: Mapped[str] = mapped_column(String(4))  # r/r, d/d, v/v...
+    deleted: Mapped[bool] = mapped_column(default=False)
+    realloc: Mapped[bool] = mapped_column(default=False)
+    size: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(16))
+    uid: Mapped[int] = mapped_column(BigInteger, default=0)
+    gid: Mapped[int] = mapped_column(BigInteger, default=0)
+    atime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
+    ctime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
+    crtime_ns: Mapped[int] = mapped_column(BigInteger, default=0)
+    sha256: Mapped[str | None] = mapped_column(String(64), default=None)
+    real_type: Mapped[str | None] = mapped_column(String(16), default=None)
+    extension: Mapped[str] = mapped_column(String(32), default="")
+    coherent: Mapped[bool | None] = mapped_column(default=None)
+    type_reason: Mapped[str] = mapped_column(Text, default="")
+    exif: Mapped[str | None] = mapped_column(Text, default=None)  # JSON
+    error: Mapped[str | None] = mapped_column(Text, default=None)
+    fls_line: Mapped[str] = mapped_column(Text)
+    body_line: Mapped[str] = mapped_column(Text)
