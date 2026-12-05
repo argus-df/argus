@@ -72,7 +72,8 @@ def test_listing_matches_fls(name, start):
 def test_macb_match_body_file(name, start):
     """Horodatages MACB, taille, mode et propriétaire identiques au format body de fls -m."""
     fs, _ = _fs(name, start)
-    ref = _lines(DISKS / f"{name}.p{start}.body.txt", lambda line: " ($FILE_NAME)|" not in line)
+    # Lignes « ($FILE_NAME) » : dates de l'attribut $FILE_NAME de NTFS, non produites par ARGUS.
+    ref = _lines(DISKS / f"{name}.p{start}.body.txt", lambda line: " ($FILE_NAME)" not in line.split("|")[1])
     _compare([n.body_line() for n in tree.walk(fs)], ref)
 
 
@@ -141,6 +142,6 @@ def test_image_unchanged_after_analysis(name):
         fs, _ = _fs(name, start)
         for node in tree.walk(fs):
             if node.is_regular_content and not node.deleted:
-                node.sha256()
+                node.sha256(strict=False)
     expected = (DISKS / f"{name}.sha256").read_text().strip()
     assert hashlib.sha256(path.read_bytes()).hexdigest() == expected

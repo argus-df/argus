@@ -11,12 +11,21 @@ uv sync
 uv run pytest -v -rs
 ```
 
-Les images de test ne sont pas versionnées : elles sont régénérées à chaque
-exécution des tests, à l'identique (`scripts/make_fat16_image.py`). Les E01 de
-référence sont produits sous Linux par `ewfacquire` (`scripts/make_ewf_images.sh`),
-automatiquement dans la CI.
+Les images de test ne sont pas versionnées. L'image FAT16 est régénérée à
+chaque exécution des tests, à l'identique (`scripts/make_fat16_image.py`). Les
+images suivantes sont produites sous Linux, automatiquement dans la CI :
+
+- les E01 de référence, par `ewfacquire` (`scripts/make_ewf_images.sh`) ;
+- les disques MBR et GPT de la phase 2 (FAT32, NTFS, ext4, exFAT) et les
+  sorties de référence de The Sleuth Kit (`scripts/make_corpus.py`,
+  `scripts/make_disk_images.sh`). Ces sorties sont produites par les outils TSK
+  compilés dans la version qu'embarque pytsk3 (`scripts/build_sleuthkit.sh`).
+
+Sans ces images, les tests qui en dépendent sont ignorés, et la raison est
+indiquée.
 
 ## Avancement
 
 - Phase 0 — vérification technique : [docs/phase0.md](docs/phase0.md).
 - Phase 1 — socle (comptes, habilitations, dossiers, preuves, journal, CLI) : [docs/phase1.md](docs/phase1.md).
+- Phase 2 — analyse disque (partitions, arborescence MACB, extraction tracée, types réels, EXIF, recherche) : [docs/phase2.md](docs/phase2.md).

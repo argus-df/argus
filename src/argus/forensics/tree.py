@@ -135,7 +135,12 @@ class Node:
 
     # --- Contenu --------------------------------------------------------------
 
-    def iter_content(self) -> Iterator[bytes]:
+    def iter_content(self, strict: bool = True) -> Iterator[bytes]:
+        """Contenu tel que TSK le restitue.
+
+        Si TSK s'arrête avant la taille déclarée (flux creux, données non stockées),
+        `strict` lève une erreur ; sinon la lecture s'arrête là, comme icat.
+        """
         offset = 0
         while offset < self.size:
             want = min(READ_CHUNK, self.size - offset)
@@ -144,7 +149,9 @@ class Node:
             else:
                 chunk = self.file.read_random(offset, want, self.attr_type, self.attr_id)
             if not chunk:
-                raise OSError(f"lecture interrompue à l'octet {offset} sur {self.size}")
+                if strict:
+                    raise OSError(f"TSK ne restitue plus rien à partir de l'octet {offset} sur {self.size}")
+                return
             yield chunk
             offset += len(chunk)
 
@@ -159,9 +166,9 @@ class Node:
     def read_all(self) -> bytes:
         return b"".join(self.iter_content())
 
-    def sha256(self) -> str:
+    def sha256(self, strict: bool = True) -> str:
         h = hashlib.sha256()
-        for chunk in self.iter_content():
+        for chunk in self.iter_content(strict):
             h.update(chunk)
         return h.hexdigest()
 

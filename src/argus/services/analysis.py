@@ -314,7 +314,7 @@ def _iter_record_content(fs: pytsk3.FS_Info, rec: FileRecord) -> Iterator[bytes]
         else:
             chunk = f.read_random(offset, want, rec.attr_type, rec.attr_id)
         if not chunk:
-            raise OSError(f"lecture interrompue à l'octet {offset} sur {rec.size}")
+            raise OSError(f"TSK ne restitue plus rien à partir de l'octet {offset} sur {rec.size}")
         yield chunk
         offset += len(chunk)
 
@@ -357,10 +357,14 @@ def extract(db: Session, actor: Actor | None, number: str, label: str, file_id: 
         dest_dir.mkdir(parents=True, exist_ok=True)
 
         h = hashlib.sha256()
-        with _filesystems(ev) as get_fs, open(target, "xb") as out:
-            for chunk in _iter_record_content(get_fs(part), rec):
-                h.update(chunk)
-                out.write(chunk)
+        try:
+            with _filesystems(ev) as get_fs, open(target, "xb") as out:
+                for chunk in _iter_record_content(get_fs(part), rec):
+                    h.update(chunk)
+                    out.write(chunk)
+        except OSError as exc:
+            target.unlink(missing_ok=True)
+            raise ValidationError(f"Extraction incomplète, aucun fichier conservé : {exc}") from None
         os.chmod(target, stat.S_IREAD)
         result = Extraction(target, sidecar, h.hexdigest(), rec.sha256)
 

@@ -243,7 +243,8 @@ def test_keyword_and_incoherent_extensions_on_every_filesystem(workspace):
     for label in ("E-01", "E-02"):
         analysis.analyze(workspace.db, workspace.actor("tech"), CASE, label)
         hits = analysis.search(workspace.db, workspace.actor("tech"), CASE, label, keyword="argus-canari-7731")
-        assert sorted(h.file.path for h in hits) == ["procès-verbal.txt", "procès-verbal.txt"]
+        # Sur NTFS, un petit fichier est stocké dans $MFT (contenu résident) : $MFT ressort aussi.
+        assert sorted(h.file.path for h in hits if not h.file.path.startswith("$")) == ["procès-verbal.txt"] * 2
         flt = analysis.FileFilter(incoherent_only=True)
         found = analysis.files(workspace.db, workspace.actor("tech"), CASE, label, flt)
         user_files = {r.path for r in found if not r.path.startswith("$")}

@@ -7,7 +7,8 @@ Règles de décision, volontairement prudentes :
   signature forte (un « .pdf » qui ne commence pas par %PDF) est aussi
   incohérent ;
 - le texte et les contenus inconnus ne permettent pas d'autre conclusion ;
-  un fichier vide n'est jamais jugé.
+  une extension générique (.bin, .dat...) non plus ; un fichier vide n'est
+  jamais jugé.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ EXTENSIONS: dict[str, set[str]] = {
     "rar": {"rar"},
     "sqlite": {"sqlite", "sqlite3", "db", "db3"},
     "pe": {"exe", "dll", "sys", "scr", "ocx", "cpl", "efi", "drv", "mui"},
-    "elf": {"", "so", "elf", "bin", "o", "ko", "out"},
+    "elf": {"", "so", "elf", "o", "ko"},
     "mp4": {"mp4", "m4a", "m4v", "mov", "3gp", "heic", "heif", "avif"},
     "mp3": {"mp3"},
     "wav": {"wav"},
@@ -49,6 +50,9 @@ EXTENSIONS: dict[str, set[str]] = {
     "flac": {"flac"},
     "rtf": {"rtf"},
 }
+
+# Extensions génériques : elles n'annoncent aucun format, donc ne permettent aucune conclusion.
+GENERIC_EXTENSIONS = {"bin", "dat", "tmp", "raw", "img", "dump", "dmp", "bak", "old", "out"}
 
 STRONG_EXTENSIONS = {ext: kind for kind, exts in EXTENSIONS.items() for ext in exts if ext}
 
@@ -158,6 +162,8 @@ def verdict(name: str, head: bytes) -> TypeVerdict:
     ext = extension_of(name)
     if kind == "vide":
         return TypeVerdict(kind, ext, None, "Fichier vide.")
+    if ext in GENERIC_EXTENSIONS:
+        return TypeVerdict(kind, ext, None, f"Extension générique .{ext} : pas de conclusion.")
     if kind in EXTENSIONS:
         if ext in EXTENSIONS[kind]:
             return TypeVerdict(kind, ext, True, f"Signature {kind}, extension .{ext} attendue.")
