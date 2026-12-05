@@ -57,9 +57,12 @@ build_disk() {  # $1 = nom, $2 = mbr|gpt
   if [ "$2" = mbr ]; then
     printf 'label: dos\nlabel-id: 0x41524755\nstart=2048, size=131072, type=c\nstart=133120, type=7\n' | sfdisk -q "$img"
   else
-    sgdisk -q -U 41524755-5300-4000-8000-000000000001 \
-      -n 1:2048:+64M -t 1:8300 -c 1:ARGUS-EXT4 -u 1:41524755-5300-4000-8000-000000000002 \
-      -n 2:0:0 -t 2:0700 -c 2:ARGUS-EXFAT -u 2:41524755-5300-4000-8000-000000000003 "$img"
+    sfdisk -q "$img" <<'TABLE'
+label: gpt
+label-id: 41524755-5300-4000-8000-000000000001
+start=2048, size=131072, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="ARGUS-EXT4", uuid=41524755-5300-4000-8000-000000000002
+start=133120, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="ARGUS-EXFAT", uuid=41524755-5300-4000-8000-000000000003
+TABLE
   fi
   local p1 p2 start2
   p1=$(part_loop "$img" 1)
