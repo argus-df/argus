@@ -5,9 +5,9 @@ référence sont générés par script : un MBR avec FAT32 et NTFS, un GPT avec 
 et exFAT, et le disque MBR en E01. Sur ces disques, ARGUS retrouve ligne pour
 ligne ce que donnent `mmls`, `fls` et `icat` de The Sleuth Kit. L'image est
 inchangée après l'analyse, et deux analyses produisent le même export. En
-intégration continue, 220 tests passent sur 220 sous Windows et sous Ubuntu,
+intégration continue, 232 tests passent sur 232 sous Windows et sous Ubuntu,
 sans aucun test ignoré.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47563037135>.
+Exécution : <https://github.com/zedexfasho/argus/actions/runs/47563844871>.
 
 ## Ce qui existe
 
