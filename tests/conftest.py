@@ -30,3 +30,50 @@ def fat16(tmp_path_factory) -> tuple[Path, dict]:
 
 def ewf_images() -> list[Path]:
     return sorted((DATA / "ewf").glob("*.E01"))
+
+
+# --- Phase 1 : espace ARGUS initialisé avec une équipe type --------------------
+
+ADMIN_PW = "admin-motdepasse-1"
+KEY_PP = "phrase-de-passe-cle-1"
+USER_PW = "utilisateur-mdp-01"
+CASE = "CASE-2026-001"
+
+
+class Workspace:
+    def __init__(self, home: Path):
+        from argus.config import resolve_paths
+        from argus.core import db as dbmod
+
+        self.paths = resolve_paths(home)
+        self.db = dbmod.open_db(self.paths.db)
+
+    def actor(self, username: str):
+        from argus.services import accounts
+
+        return accounts.actor_from_token(self.db, accounts.login(self.db, username, ADMIN_PW if username == "admin" else USER_PW))
+
+
+@pytest.fixture
+def workspace(tmp_path) -> Workspace:
+    """Admin, un opérateur, un technicien, deux experts affectés à CASE ; un technicien non affecté."""
+    from argus.services import accounts, cases, setup
+
+    setup.initialize(resolve_home(tmp_path), "admin", "Administrateur", ADMIN_PW, KEY_PP)
+    ws = Workspace(tmp_path / "home")
+    admin = ws.actor("admin")
+    team = [("ope", 1), ("tech", 2), ("expert", 3), ("expert2", 3), ("outsider", 2)]
+    for username, level in team:
+        accounts.create_user(ws.db, admin, username, username.capitalize(), level, USER_PW)
+    cases.create_case(ws.db, admin, CASE, "Fraude bancaire", "DSC", "Réquisition 42/2026")
+    for username in ("ope", "tech", "expert", "expert2"):
+        cases.assign(ws.db, admin, CASE, username)
+    yield ws
+    ws.db.close()
+    ws.db.get_bind().dispose()
+
+
+def resolve_home(tmp_path: Path):
+    from argus.config import resolve_paths
+
+    return resolve_paths(tmp_path / "home")

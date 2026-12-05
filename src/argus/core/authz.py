@@ -1,0 +1,124 @@
+"""Habilitations : la seule source de vérité sur qui peut faire quoi.
+
+Toutes les opérations passent par check() dans le moteur. La CLI et la GUI
+ne font qu'afficher : masquer un bouton n'est jamais une protection.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from argus.core import clock
+from argus.core.models import Assignment, Case
+
+
+class Level(IntEnum):
+    OPERATEUR = 1
+    TECHNICIEN = 2
+    EXPERT = 3
+    ADMIN = 4
+
+
+LEVEL_LABELS = {
+    Level.OPERATEUR: "L1 Opérateur",
+    Level.TECHNICIEN: "L2 Technicien forensic",
+    Level.EXPERT: "L3 Expert forensic",
+    Level.ADMIN: "L4 Administrateur",
+}
+
+
+@dataclass(frozen=True)
+class Actor:
+    user_id: int
+    username: str
+    level: int
+
+
+# Gestion des comptes et des affectations : administrateur uniquement.
+ADMIN_ACTIONS = {
+    "user.create",
+    "user.disable",
+    "user.list",
+    "case.create",
+    "case.assign",
+    "case.revoke",
+    "audit.log",
+}
+
+# Actions sur le contenu d'un dossier : affectation active + niveau minimal.
+CASE_ACTIONS: dict[str, int] = {
+    "case.show": Level.OPERATEUR,
+    "evidence.list": Level.OPERATEUR,
+    "evidence.add": Level.OPERATEUR,
+    "evidence.verify": Level.OPERATEUR,
+    "audit.case": Level.OPERATEUR,
+    "case.close.request": Level.EXPERT,
+    "case.close.approve": Level.EXPERT,
+}
+
+# Ce que l'administrateur peut faire sur un dossier sans y être affecté :
+# ses métadonnées et la seconde validation, jamais les preuves.
+ADMIN_CASE_ACTIONS = {"case.show", "audit.case", "case.close.approve"}
+
+# Actions qui modifient un dossier : interdites une fois le dossier clôturé.
+WRITE_ACTIONS = {"evidence.add", "case.assign", "case.close.request", "case.close.approve"}
+
+# Actions hors dossier : niveau minimal.
+GLOBAL_ACTIONS: dict[str, int] = {
+    "audit.verify": Level.OPERATEUR,
+    "audit.seal": Level.EXPERT,
+}
+
+UNKNOWN_CASE = "Dossier inconnu ou non autorisé."
+
+
+def has_active_assignment(db: Session, user_id: int, case_id: int) -> bool:
+    now = clock.now_iso()
+    rows = db.scalars(
+        select(Assignment).where(
+            Assignment.user_id == user_id,
+            Assignment.case_id == case_id,
+            Assignment.revoked_at.is_(None),
+        )
+    )
+    return any(a.expires_at is None or a.expires_at > now for a in rows)
+
+
+def check(db: Session, actor: Actor | None, action: str, case: Case | None = None) -> str | None:
+    """Retourne None si l'action est permise, sinon le motif du refus."""
+    if actor is None:
+        return "Authentification requise : lancez « argus login »."
+
+    if action in ADMIN_ACTIONS:
+        if actor.level != Level.ADMIN:
+            return "Action réservée à l'administrateur (L4)."
+        if action in WRITE_ACTIONS and case is not None and case.status == "cloture":
+            return "Dossier clôturé : il est en lecture seule."
+        return None
+
+    if action in GLOBAL_ACTIONS:
+        if actor.level < GLOBAL_ACTIONS[action]:
+            return f"Niveau insuffisant : {LEVEL_LABELS[Level(GLOBAL_ACTIONS[action])]} requis."
+        return None
+
+    if action in CASE_ACTIONS:
+        # Même message pour « inexistant » et « non affecté » : ne pas révéler l'existence d'un dossier.
+        if case is None:
+            return UNKNOWN_CASE
+        if actor.level == Level.ADMIN:
+            if action not in ADMIN_CASE_ACTIONS:
+                return "L'administrateur n'accède pas au contenu des dossiers."
+        else:
+            if not has_active_assignment(db, actor.user_id, case.id):
+                return UNKNOWN_CASE
+            if actor.level < CASE_ACTIONS[action]:
+                return f"Niveau insuffisant : {LEVEL_LABELS[Level(CASE_ACTIONS[action])]} requis."
+        if action in WRITE_ACTIONS and case.status == "cloture":
+            return "Dossier clôturé : il est en lecture seule."
+        return None
+
+    return f"Action inconnue : {action}."
