@@ -7,7 +7,8 @@
 
 Avant d'être publiée, chaque archive joue le parcours complet d'un dossier sur le disque MBR de référence.
 
-Exécution : *à compléter après la CI*.
+En intégration continue, les deux exécutables passent l'essai (« Exécutable conforme », sous Windows et sous Linux : 2 partitions, 114 entrées, 364 événements, rapport signé vérifié). Les 447 tests passent sous les deux systèmes, sans test ignoré. Les archives font 82 Mo (Windows) et 117 Mo (Linux).
+Exécution : <https://github.com/zedexfasho/argus/actions/runs/47658639015>.
 
 ## Récupérer une archive
 
@@ -66,7 +67,7 @@ Enfin, l'essai lance `argus-gui` sans écran et vérifie que la fenêtre de conn
 
 Chaque étape exerce une bibliothèque embarquée : libewf, The Sleuth Kit, Pillow, Argon2, cryptography, Alembic, tzdata, les polices de reportlab et Qt. Si l'une d'elles manquait dans l'archive, la commande correspondante échouerait.
 
-Sous Windows, l'essai local donne :
+Sous Windows comme sous Linux, l'essai donne :
 
 ```
 ARGUS 0.1.0 : 2 partitions, 114 entrées, 364 événements, rapport CASE-2026-901-R001
