@@ -6,9 +6,17 @@
 #   disk-mbr.E01 : le disque MBR en E01 (ewfacquire)
 #
 # Chaque système de fichiers reçoit le même corpus (scripts/make_corpus.py),
-# puis deux fichiers y sont supprimés. Pour chaque disque, le script enregistre
-# les sorties de mmls, fls -r -p, fls -r -m et l'empreinte de icat pour chaque
-# fichier : c'est la référence à laquelle ARGUS est comparé.
+# puis les suppressions se font en trois temps, selon le scénario de chaque
+# fichier (voir make_corpus.py) :
+#   1. les fichiers « realloue » sont supprimés ;
+#   2. un fichier de remplissage occupe tout l'espace libre : il reprend leurs blocs ;
+#   3. les fichiers « supprime » et « ecrase » sont supprimés (leurs blocs restent libres).
+# Après démontage, 4 Kio du contenu de chaque fichier « ecrase » sont mis à zéro
+# directement dans la partition : blocs libres, mais réécrits.
+#
+# Pour chaque disque, le script enregistre les sorties de mmls, fls -r -p,
+# fls -r -m, blkls -l -e (allocation de chaque bloc) et l'empreinte de icat pour
+# chaque fichier, supprimés compris : c'est la référence à laquelle ARGUS est comparé.
 #
 # Linux uniquement, à lancer en root (montages en boucle).
 # Usage : sudo TSK_PREFIX=/opt/tsk bash scripts/make_disk_images.sh <corpus> <sortie>
@@ -43,14 +51,72 @@ for rel, ads in manifest["ads"].items():
     os.setxattr(os.path.join(root, rel), "user." + ads["stream"], ads["content"].encode())
 EOF
   fi
-  python3 - "$1" "$MANIFEST" <<'EOF'
+  sync
+  remove "$1" realloue
+  fill "$1"
+  remove "$1" supprime ecrase
+}
+
+remove() {  # $1 = point de montage, $2... = scénarios à supprimer
+  python3 - "$MANIFEST" "$@" <<'EOF'
 import json, os, sys
-root, manifest = sys.argv[1], json.load(open(sys.argv[2], encoding="utf-8"))
+manifest, root, scenarios = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2], sys.argv[3:]
 for rel, info in manifest["files"].items():
-    if info["supprime"]:
+    if info["scenario"] in scenarios:
         os.remove(os.path.join(root, rel))
 EOF
   sync
+}
+
+fill() {  # $1 = point de montage : remplit tout l'espace libre
+  python3 - "$1" <<'EOF'
+import errno, os, sys
+path = os.path.join(sys.argv[1], "remplissage.bin")
+pattern = b"ARGUS-REMPLISSAGE-" * 60000
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+size = 1 << 20
+while size >= 512:
+    try:
+        os.write(fd, pattern[:size])
+    except OSError as exc:
+        if exc.errno != errno.ENOSPC:
+            raise
+        size //= 2
+try:
+    os.fsync(fd)
+except OSError as exc:
+    if exc.errno != errno.ENOSPC:
+        raise
+os.close(fd)
+print(f"remplissage : {os.path.getsize(path)} octets")
+EOF
+  sync
+}
+
+wipe() {  # $1 = périphérique de la partition, $2 = fichier JSON des zones effacées
+  python3 - "$1" "$MANIFEST" "$CORPUS" "$2" <<'EOF'
+import json, os, sys
+dev, manifest, corpus, out = sys.argv[1], json.load(open(sys.argv[2], encoding="utf-8")), sys.argv[3], sys.argv[4]
+off, size = manifest["effacement"]["offset"], manifest["effacement"]["taille"]
+with open(dev, "r+b") as f:
+    data = f.read()
+    wiped = {}
+    for rel, info in manifest["files"].items():
+        if info["scenario"] != "ecrase":
+            continue
+        needle = open(os.path.join(corpus, rel), "rb").read()[off : off + size]
+        hits, pos = [], data.find(needle)
+        while pos >= 0:
+            hits.append(pos)
+            pos = data.find(needle, pos + 1)
+        assert len(hits) == 1, f"{rel} : {len(hits)} emplacement(s) trouvé(s)"
+        f.seek(hits[0])
+        f.write(b"\0" * size)
+        wiped[rel] = {"offset_partition": hits[0], "taille": size}
+    os.fsync(f.fileno())
+json.dump(wiped, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+print("effacé :", wiped)
+EOF
 }
 
 part_loop() {  # $1 = image, $2 = numéro de partition -> périphérique en boucle
@@ -73,9 +139,10 @@ start=2048, size=131072, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="ARGUS-
 start=133120, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="ARGUS-EXFAT", uuid=41524755-5300-4000-8000-000000000003
 TABLE
   fi
-  local p1 p2 start2
+  local p1 p2 start1 start2
   p1=$(part_loop "$img" 1)
   p2=$(part_loop "$img" 2)
+  start1=$(partx -g -n 1 -o START "$img" | tr -d ' ')
   start2=$(partx -g -n 2 -o START "$img" | tr -d ' ')
   if [ "$2" = mbr ]; then
     mkfs.vfat -F 32 -n ARGUSFAT32 -i 41524755 -h 2048 "$p1" >/dev/null
@@ -88,6 +155,8 @@ TABLE
     mkfs.exfat -L ARGUSEXFAT "$p2" >/dev/null
     (mount -t exfat "$p2" "$MNT" || mount.exfat-fuse "$p2" "$MNT") && populate "$MNT" && umount "$MNT"
   fi
+  wipe "$p1" "$OUT/$1.p$start1.ecrase.json"
+  wipe "$p2" "$OUT/$1.p$start2.ecrase.json"
   losetup -d "$p1" "$p2"
 }
 
@@ -99,19 +168,29 @@ references() {  # $1 = chemin de l'image
     fls -r -p -o "$start" "$img" > "$base.p$start.fls.txt"
     fls -r -m / -o "$start" "$img" > "$base.p$start.body.txt"
     fsstat -o "$start" "$img" | grep -m1 'File System Type:' > "$base.p$start.fstype.txt"
-    # icat de chaque fichier régulier alloué (flux NTFS compris)
-    python3 - "$img" "$start" "$base.p$start.fls.txt" "$base.p$start.icat.json" <<'EOF'
+    # Allocation de chaque bloc, telle que TSK la lit (« adresse|a » ou « adresse|f »)
+    blkls -l -e -o "$start" "$img" > "$base.p$start.blkls.txt"
+    # icat de chaque fichier régulier (flux NTFS compris) : alloués, puis supprimés
+    python3 - "$img" "$start" "$base.p$start.fls.txt" "$base.p$start" <<'EOF'
 import hashlib, json, re, subprocess, sys
-img, start, fls_path, out = sys.argv[1:]
-result = {}
+img, start, fls_path, base = sys.argv[1:]
+allocated, deleted = {}, {}
 for line in open(fls_path, encoding="utf-8", errors="surrogateescape"):
-    m = re.match(r"^r/r (\S+):\t(.*)$", line.rstrip("\n"))
+    m = re.match(r"^r/r (\* )?(\S+?)(\(realloc\))?:\t(.*)$", line.rstrip("\n"))
     if not m:
         continue
-    inode, path = m.groups()
-    data = subprocess.run(["icat", "-o", start, img, inode], capture_output=True, check=True).stdout
-    result[f"{inode}\t{path}"] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-json.dump(result, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    star, inode, realloc, path = m.groups()
+    run = subprocess.run(["icat", "-o", start, img, inode], capture_output=True)
+    if not star:
+        assert run.returncode == 0, run.stderr
+        allocated[f"{inode}\t{path}"] = {"size": len(run.stdout), "sha256": hashlib.sha256(run.stdout).hexdigest()}
+    else:
+        deleted[f"{inode}\t{path}"] = {
+            "size": len(run.stdout), "sha256": hashlib.sha256(run.stdout).hexdigest(),
+            "code": run.returncode, "realloc": bool(realloc),
+        }
+json.dump(allocated, open(base + ".icat.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+json.dump(deleted, open(base + ".icat-supprimes.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 EOF
   done
   sha256sum "$img" | cut -d' ' -f1 > "$base.sha256"

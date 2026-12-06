@@ -247,7 +247,9 @@ def test_index_matches_sleuthkit(workspace, image):
 def test_keyword_and_incoherent_extensions_on_every_filesystem(workspace):
     _add(workspace, DISKS / "disk-mbr.raw", "S-1")
     _add(workspace, DISKS / "disk-gpt.raw", "S-2")
-    expected_incoherent = {rel for rel, i in corpus()["files"].items() if not i["extension_coherente"]}
+    expected_incoherent = {
+        rel for rel, i in corpus()["files"].items() if not i["extension_coherente"] and i["scenario"] == "conserve"
+    }
     for label in ("E-01", "E-02"):
         analysis.analyze(workspace.db, workspace.actor("tech"), CASE, label)
         hits = analysis.search(workspace.db, workspace.actor("tech"), CASE, label, keyword="argus-canari-7731")
@@ -255,5 +257,6 @@ def test_keyword_and_incoherent_extensions_on_every_filesystem(workspace):
         assert sorted(h.file.path for h in hits if not h.file.path.startswith("$")) == ["procès-verbal.txt"] * 2
         flt = analysis.FileFilter(incoherent_only=True)
         found = analysis.files(workspace.db, workspace.actor("tech"), CASE, label, flt)
-        user_files = {r.path for r in found if not r.path.startswith("$")}
+        # Les fichiers supprimés sont exclus : leurs blocs ont pu être repris (voir la phase 3).
+        user_files = {r.path for r in found if not r.path.startswith("$") and not r.deleted}
         assert user_files == expected_incoherent

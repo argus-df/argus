@@ -122,7 +122,8 @@ def test_corpus_found_with_types_and_exif(name, start):
 def test_deleted_files_are_reported(name, start):
     fs, fs_type = _fs(name, start)
     deleted = [n for n in tree.walk(fs) if n.deleted]
-    expected = [rel for rel, info in corpus()["files"].items() if info["supprime"]]
+    # Fichiers supprimés après le remplissage : leurs métadonnées n'ont pas été reprises.
+    expected = [rel for rel, info in corpus()["files"].items() if info["scenario"] in ("supprime", "ecrase")]
     if fs_type == "Ext4":
         # ext4 efface le numéro d'inode dans l'entrée de répertoire : seuls des orphelins subsistent.
         assert sum(n.parent == "$OrphanFiles/" for n in deleted) >= len(expected)
