@@ -2,6 +2,9 @@
 
 **Résultat :** l'interface PySide6 offre les cinq écrans demandés par EF-61 : la liste des dossiers, l'explorateur de fichiers, le détail d'un fichier (métadonnées et hexadécimal), la chronologie et les rapports. Comme la CLI, elle n'appelle que les services. Chaque accès y est contrôlé et journalisé, et un refus s'affiche dans l'onglet concerné.
 
+En intégration continue, 444 tests passent sur 444 sous Windows et sous Ubuntu, sans aucun test ignoré.
+Exécution : <https://github.com/zedexfasho/argus/actions/runs/47607434604>.
+
 ## Lancer
 
 ```
