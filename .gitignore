@@ -7,3 +7,6 @@ tests/data/
 *.raw
 *.E01
 *.E0?
+# Exécutables PyInstaller
+/build/
+/dist/

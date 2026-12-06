@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout,
+    QApplication, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout,
 )  # fmt: skip
 
 from argus import __version__
@@ -57,11 +57,25 @@ def not_initialized(paths: Paths) -> str | None:
     return None
 
 
+def home_from_argv(argv: list[str]) -> str | None:
+    """`argus-gui --home DIR` (sinon ARGUS_HOME, sinon l'emplacement par défaut)."""
+    for i, arg in enumerate(argv):
+        if arg == "--home" and i + 1 < len(argv):
+            return argv[i + 1]
+        if arg.startswith("--home="):
+            return arg.split("=", 1)[1]
+    return None
+
+
 def main(home: str | Path | None = None) -> int:
-    paths = resolve_paths(home)
+    paths = resolve_paths(home if home is not None else home_from_argv(sys.argv[1:]))
     problem = not_initialized(paths)
     if problem:
-        print(problem, file=sys.stderr)
+        if sys.stderr is not None:
+            print(problem, file=sys.stderr)
+        else:  # exécutable sans console (argus-gui sous Windows) : pas de sortie d'erreur
+            _ = QApplication.instance() or QApplication(sys.argv[:1])
+            QMessageBox.critical(None, "ARGUS", problem)
         return 2
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("ARGUS")

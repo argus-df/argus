@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import json
+import sys
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -80,6 +81,26 @@ def current_actor(db):
     return accounts.actor_from_token(db, read_token())
 
 
+def secret(label: str, confirm: bool = False) -> str:
+    """Saisie masquée au terminal. Quand l'entrée standard est redirigée (script, CI), le secret
+    y est lu ligne par ligne, deux fois s'il faut le confirmer : `getpass` lirait la console sous
+    Windows et resterait bloqué."""
+    stdin = sys.stdin
+    if stdin is not None and stdin.isatty():
+        return typer.prompt(label, hide_input=True, confirmation_prompt=confirm)
+    first = _stdin_line(stdin, label)
+    if confirm and _stdin_line(stdin, label) != first:
+        raise ValidationError(f"{label} : les deux saisies ne correspondent pas.")
+    return first
+
+
+def _stdin_line(stdin, label: str) -> str:
+    line = stdin.readline() if stdin is not None else ""
+    if not line:
+        raise ValidationError(f"{label} : rien à lire sur l'entrée standard.")
+    return line.rstrip("\r\n")
+
+
 def emit_json(data: Any) -> None:
     typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
@@ -126,10 +147,8 @@ def init(
     nom: Annotated[str, typer.Option(help="Nom complet de l'administrateur.")],
 ) -> None:
     """Crée l'espace ARGUS, la clé de signature et le premier administrateur."""
-    password = typer.prompt("Mot de passe administrateur", hide_input=True, confirmation_prompt=True)
-    passphrase = typer.prompt(
-        "Phrase de passe de la clé de signature", hide_input=True, confirmation_prompt=True
-    )
+    password = secret("Mot de passe administrateur", confirm=True)
+    passphrase = secret("Phrase de passe de la clé de signature", confirm=True)
     fingerprint = setup.initialize(paths(), admin, nom, password, passphrase)
     console.print(f"Espace créé : {paths().home}")
     console.print(f"Empreinte de la clé de signature : {fingerprint}")
@@ -140,7 +159,7 @@ def init(
 @handle_errors
 def login(username: str) -> None:
     """Ouvre une session (8 heures)."""
-    password = typer.prompt("Mot de passe", hide_input=True)
+    password = secret("Mot de passe")
     with open_db() as db:
         token = accounts.login(db, username, password)
     f = paths().session_file()
@@ -192,7 +211,7 @@ def user_add(
     niveau: Annotated[int, typer.Option(min=1, max=4, help="1 Opérateur, 2 Technicien, 3 Expert, 4 Admin.")],
 ) -> None:
     """Crée un compte."""
-    password = typer.prompt(f"Mot de passe initial de {username}", hide_input=True, confirmation_prompt=True)
+    password = secret(f"Mot de passe initial de {username}", confirm=True)
     with open_db() as db:
         accounts.create_user(db, current_actor(db), username, nom, niveau, password)
     console.print(f"Compte créé : {username} ({level_label(niveau)})")
@@ -830,7 +849,7 @@ def report_generate(
     """Établit le rapport du dossier, le signe avec la clé de l'installation (L3) et l'inscrit au journal."""
     if fmt.lower() != "pdf":
         raise ValidationError("Seul le format pdf est disponible (les données sont jointes en JSON).")
-    passphrase = typer.prompt("Phrase de passe de la clé de signature", hide_input=True)
+    passphrase = secret("Phrase de passe de la clé de signature")
     with open_db() as db:
         result = report_service.generate(db, current_actor(db), paths(), number, vers, passphrase)
     r = result.report
@@ -908,7 +927,7 @@ def audit_seal(
     export: Annotated[Path | None, typer.Option("--export", help="Copie du sceau, à conserver hors du poste.")] = None,
 ) -> None:
     """Signe la tête du journal avec la clé de l'installation."""
-    passphrase = typer.prompt("Phrase de passe de la clé de signature", hide_input=True)
+    passphrase = secret("Phrase de passe de la clé de signature")
     with open_db() as db:
         data = audit_service.seal(db, current_actor(db), paths(), passphrase, export)
     console.print(f"Journal scellé à l'entrée {data['seq']} : {data['head_hash']}")

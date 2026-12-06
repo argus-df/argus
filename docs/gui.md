@@ -49,4 +49,4 @@ L'interface est pilotée sans écran (pytest-qt, plateforme `offscreen`) sous Wi
 - **Opérations longues** : analyse et récupération restent en CLI (EF-60), conformément au cadrage « GUI pour l'exploration et la consultation ». L'établissement d'un rapport et la vérification d'une preuve bloquent la fenêtre le temps du calcul (curseur d'attente).
 - **Très grands dossiers** : l'arborescence charge toutes les entrées de l'analyse d'un coup. C'est adapté aux images de démonstration, pas à un disque de plusieurs millions de fichiers.
 - **Chronologie** : 5000 événements affichés au plus. Le total est indiqué, et l'export CSV contient tout.
-- **Distribution** : l'exécutable autonome (PyInstaller) n'est pas encore produit.
+- **Distribution** : l'exécutable autonome `argus-gui` est décrit dans [distribution.md](distribution.md).
