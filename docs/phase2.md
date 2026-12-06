@@ -54,9 +54,9 @@ Niveau requis : L2 Technicien forensic. L1 enregistre et vérifie, mais n'explor
 
 ## Limites connues
 
-- **Dates `$FILE_NAME` de NTFS non lues** : ARGUS lit `$STANDARD_INFORMATION`, comme la ligne principale de `fls`. Les lignes « ($FILE_NAME) » du body sont exclues de la comparaison. Elles servent à détecter un antidatage : à prévoir pour la chronologie (phase 4).
+- **Dates `$FILE_NAME` de NTFS non lues** : ARGUS lit `$STANDARD_INFORMATION`, comme la ligne principale de `fls`. Les lignes « ($FILE_NAME) » du body sont exclues de la comparaison. Elles servent à détecter un antidatage : à prévoir pour la chronologie (phase 4). *Levée en phase 4 : ces lignes sont produites et comparées.*
 - **Attributs DOS (caché, système, archive)** : pytsk3 ne les expose pas. Seuls le mode et le propriétaire sont indiqués.
-- **Fuseau des dates FAT et exFAT** : TSK les interprète dans le fuseau du poste. La CI tourne en UTC. Sur un poste réglé sur un autre fuseau, ces dates seraient décalées. C'est sans effet au Sénégal (UTC+0), mais à traiter avant tout usage ailleurs.
+- **Fuseau des dates FAT et exFAT** : TSK les interprète dans le fuseau du poste. La CI tourne en UTC. Sur un poste réglé sur un autre fuseau, ces dates seraient décalées. C'est sans effet au Sénégal (UTC+0), mais à traiter avant tout usage ailleurs. *Levée en phase 4 : ARGUS annule cette conversion.*
 - **Recherche par mot-clé** : elle relit l'image, sans index plein texte. Elle ignore les fichiers supprimés et ceux de plus de 256 Mio. Sur NTFS, elle trouve aussi `$MFT` lorsque le fichier y est résident, ce qui est exact.
 - **Empreinte de l'image** : elle est recalculée avant chaque analyse, pas avant chaque extraction ni chaque recherche. L'extraction compare en revanche l'empreinte du fichier à celle de l'index.
 - **Pas encore de NIST CFReDS** : les disques sont générés et vérifiés contre TSK. Une image publique de référence reste à ajouter, avec la récupération (phase 3).
