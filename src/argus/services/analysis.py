@@ -331,6 +331,74 @@ def _iter_record_content(fs: pytsk3.FS_Info, rec: FileRecord) -> Iterator[bytes]
         offset += len(chunk)
 
 
+# --- Consultation du contenu (interface graphique) ---------------------------------
+
+PAGE_MAX = 65536
+
+
+@dataclass(frozen=True)
+class FileInfo:
+    record: FileRecord
+    partition: PartitionRecord
+    recovery_state: DeletedFileState | None  # entrée supprimée : état de la dernière récupération
+
+
+def file_info(db: Session, actor: Actor | None, number: str, label: str, file_id: int) -> FileInfo:
+    """Détail d'une entrée, avec l'état de récupération d'une entrée supprimée (phase 3)."""
+    case = find_case(db, number)
+    with operation(db, actor, "evidence.browse", case=case, case_number=number, params={"fichier": file_id}) as op:
+        op.evidence_label = label
+        rec, part = _file_in_latest(db, _evidence(db, case, label), file_id)
+        return FileInfo(rec, part, _deleted_state(db, rec) if rec.deleted else None)
+
+
+@dataclass(frozen=True)
+class ContentPage:
+    offset: int
+    data: bytes
+    size: int  # taille de l'entrée dans l'index
+
+
+def _readable(rec: FileRecord, file_id: int) -> None:
+    if not rec.type_letters.endswith("/r") or rec.meta_addr == 0 and rec.deleted:
+        raise ValidationError(f"L'entrée {file_id} ({rec.type_letters}) n'a pas de contenu lisible.")
+
+
+def read_content(
+    db: Session, actor: Actor | None, number: str, label: str, file_id: int, offset: int = 0, length: int = 4096
+) -> ContentPage:
+    """Lit une page du contenu d'une entrée dans l'image (lecture seule), pour l'affichage hexadécimal.
+
+    Chaque lecture est journalisée avec sa position et sa longueur (EF-13). Le contenu
+    d'une entrée supprimée est celui que TSK restitue : ses blocs ont pu être réalloués.
+    """
+    case = find_case(db, number)
+    params = {"vue": "hexadecimal", "fichier": file_id, "offset": offset, "longueur": length}
+    with operation(db, actor, "evidence.browse", case=case, case_number=number, params=params) as op:
+        op.evidence_label = label
+        if offset < 0 or not 0 < length <= PAGE_MAX:
+            raise ValidationError(f"Lecture hors limites : position >= 0 et longueur de 1 à {PAGE_MAX} octets.")
+        ev = _evidence(db, case, label)
+        rec, part = _file_in_latest(db, ev, file_id)
+        _readable(rec, file_id)
+        _segments(ev)
+        want = max(0, min(length, rec.size - offset))
+        data = b""
+        if want:
+            with _filesystems(ev) as get_fs:
+                f = get_fs(part).open_meta(inode=rec.meta_addr)
+                try:
+                    if rec.attr_type is None:
+                        data = f.read_random(offset, want)
+                    else:
+                        data = f.read_random(offset, want, rec.attr_type, rec.attr_id)
+                except OSError as exc:
+                    raise ValidationError(f"Lecture impossible à la position {offset} : {exc}") from None
+        op.params["lus"] = len(data)
+        op.detail = f"Contenu de {rec.path} lu : {len(data)} octet(s) à la position {offset}"
+    return ContentPage(offset, data, rec.size)
+
+
 # --- Extraction --------------------------------------------------------------------
 
 

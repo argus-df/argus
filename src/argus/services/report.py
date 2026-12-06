@@ -370,6 +370,17 @@ def list_reports(db: Session, actor: Actor | None, number: str) -> list[Report]:
         return list(db.scalars(select(Report).where(Report.case_id == case.id, Report.status == "signe").order_by(Report.id)))
 
 
+@dataclass(frozen=True)
+class ReportView:
+    report: Report
+    signed_by: str
+
+
+def report_views(db: Session, actor: Actor | None, number: str) -> list[ReportView]:
+    """Rapports signés du dossier, avec l'identifiant de leur signataire (pour la CLI et l'interface)."""
+    return [ReportView(r, _user_label(db, r.actor_id)) for r in list_reports(db, actor, number)]
+
+
 # --- Vérification ---------------------------------------------------------------------------
 
 

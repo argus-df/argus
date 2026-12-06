@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# Interface graphique (EF-61) : tests sans écran, avec les polices embarquées de ReportLab (mêmes sur les deux OS).
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QPA_FONTDIR", str(Path(importlib.util.find_spec("reportlab").origin).parent / "fonts"))
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests" / "data"

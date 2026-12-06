@@ -9,6 +9,7 @@ et rapports, sous Windows et Linux.
 ```
 uv sync
 uv run pytest -v -rs
+uv run argus gui        # interface graphique
 ```
 
 Les images de test ne sont pas versionnées. L'image FAT16 est régénérée à
@@ -32,3 +33,4 @@ indiquée.
 - Phase 3 — récupération (fichiers supprimés, carving, corbeille Windows) : [docs/phase3.md](docs/phase3.md).
 - Phase 4 — chronologie (UTC, fuseau déclaré, filtres, export CSV) : [docs/phase4.md](docs/phase4.md).
 - Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
+- Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).

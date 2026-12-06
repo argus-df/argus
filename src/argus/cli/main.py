@@ -23,7 +23,6 @@ from argus.core import clock
 from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
-from argus.core.models import User
 from argus.forensics import timeline as tl
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 from argus.services import recovery as recovery_service
@@ -160,6 +159,14 @@ def logout() -> None:
             accounts.logout(db, token)
     paths().session_file().unlink(missing_ok=True)
     console.print("Session fermée.")
+
+
+@app.command()
+def gui() -> None:
+    """Ouvre l'interface graphique (exploration et consultation), avec sa propre connexion."""
+    from argus.gui.app import main as gui_main  # PySide6 n'est chargé que pour l'interface
+
+    raise typer.Exit(gui_main(paths().home))
 
 
 @app.command()
@@ -839,11 +846,10 @@ def report_generate(
 def report_list(number: str, as_json: JsonOpt = False) -> None:
     """Rapports signés du dossier."""
     with open_db() as db:
-        reports = report_service.list_reports(db, current_actor(db), number)
         rows = [
-            {"id": r.id, "numero": r.label, "etabli_le": r.created_at, "par": db.get(User, r.actor_id).username,
-             "sha256_pdf": r.pdf_sha256, "fichier": r.path}  # fmt: skip
-            for r in reports
+            {"id": v.report.id, "numero": v.report.label, "etabli_le": v.report.created_at, "par": v.signed_by,
+             "sha256_pdf": v.report.pdf_sha256, "fichier": v.report.path}  # fmt: skip
+            for v in report_service.report_views(db, current_actor(db), number)
         ]
     if as_json:
         return emit_json(rows)

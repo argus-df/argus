@@ -54,4 +54,4 @@ Les trois premiers contrôles ne demandent que les fichiers et la clé publique 
 
 ## Ce qui reste
 
-EF-61 (interface graphique PySide6) est indispensable selon le cahier des charges et n'est pas encore réalisée. Toutes les fonctions sont aujourd'hui accessibles par la CLI.
+EF-61 (interface graphique PySide6) est réalisée depuis : voir [gui.md](gui.md).
