@@ -29,3 +29,4 @@ indiquée.
 - Phase 0 — vérification technique : [docs/phase0.md](docs/phase0.md).
 - Phase 1 — socle (comptes, habilitations, dossiers, preuves, journal, CLI) : [docs/phase1.md](docs/phase1.md).
 - Phase 2 — analyse disque (partitions, arborescence MACB, extraction tracée, types réels, EXIF, recherche) : [docs/phase2.md](docs/phase2.md).
+- Phase 3 — récupération (fichiers supprimés, carving, corbeille Windows) : [docs/phase3.md](docs/phase3.md).
