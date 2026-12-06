@@ -11,6 +11,11 @@ Références :
 La comparaison ramène donc chaque événement d'ARGUS à sa seconde : pour chaque
 entrée et chaque seconde, les lettres « macb » doivent être exactement celles
 de `mactime`, sans ligne en plus ni en moins.
+
+Date absente : quand une entrée a au moins une date, `mactime` publie celles
+qui valent 0 (le « c » de FAT, qui n'existe pas) sur une ligne datée
+« 0000-00-00 ». ARGUS n'en fait pas un événement : une date absente n'est pas
+un instant. Ces lignes sont comparées à part, aux dates nulles de l'index.
 """
 
 from __future__ import annotations
@@ -41,20 +46,39 @@ def _build(ws, image, source_tz="UTC", recover=False):
     return svc.build(ws.db, ws.actor("tech"), CASE, "UTC", source_tz)
 
 
-def _mactime(path) -> dict[tuple, str]:
-    """mactime -d -y -z UTC → {(seconde, nom, inode, taille, mode, uid, gid): "macb"}."""
-    rows, date = {}, None
+ABSENT = "0000-00-00T00:00:00Z"
+
+
+def _mactime(path) -> tuple[dict[tuple, str], dict[tuple, str]]:
+    """mactime -d -y -z UTC → ({(seconde, nom, inode, taille, mode, uid, gid): "macb"}, {dates absentes})."""
+    rows, absent, date = {}, {}, None
     with open(path, encoding="utf-8", newline="") as f:
         for rec in csv.reader(f):
             if not rec or rec[0] == "Date":
                 continue
             date = rec[0] or date  # une date vide reprend celle de la ligne précédente
-            second = int(datetime.fromisoformat(date.replace("Z", "+00:00")).timestamp())
             size, macb, mode, uid, gid, meta, name = rec[1:8]
-            key = (second, name, meta, int(size), mode, int(uid), int(gid))
+            entry = (name, meta, int(size), mode, int(uid), int(gid))
+            if date == ABSENT:
+                assert entry not in absent, f"ligne mactime en double : {rec}"
+                absent[entry] = macb
+                continue
+            key = (int(datetime.fromisoformat(date.replace("Z", "+00:00")).timestamp()), *entry)
             assert key not in rows, f"ligne mactime en double : {rec}"
             rows[key] = macb
-    return rows
+    return rows, absent
+
+
+def _absent_dates(ws, part_id) -> dict[tuple, str]:
+    """Dates nulles de l'index, pour les entrées qui ont au moins une date (règle de mactime)."""
+    out = {}
+    for r in ws.db.scalars(select(FileRecord).where(FileRecord.partition_id == part_id)):
+        suffix = (" (deleted-realloc)" if r.realloc else " (deleted)") if r.deleted else ""
+        times = {"m": r.mtime_ns, "a": r.atime_ns, "c": r.ctime_ns, "b": r.crtime_ns}
+        if any(times.values()) and not all(times.values()):
+            name = "/" + r.path + (f":{r.stream}" if r.stream else "") + suffix
+            out[(name, r.inode, r.size, r.mode, r.uid, r.gid)] = "".join(k if not v else "." for k, v in times.items())
+    return out
 
 
 def _ours(ws, events) -> dict[tuple, str]:
@@ -80,8 +104,10 @@ def test_timeline_matches_mactime(workspace, image):
     for disk, start in reference_partitions():
         if disk != name:
             continue
-        part_events = [e for e in view.events if e.partition_addr == _addr(workspace, start)]
-        ref, ours = _mactime(DISKS / f"{disk}.p{start}.mactime.csv"), _ours(workspace, part_events)
+        part = _partition(workspace, start)
+        part_events = [e for e in view.events if e.partition_addr == part.addr]
+        (ref, ref_absent), ours = _mactime(DISKS / f"{disk}.p{start}.mactime.csv"), _ours(workspace, part_events)
+        assert _absent_dates(workspace, part.id) == ref_absent, f"{disk} p{start} : dates absentes"
         missing = sorted(set(ref) - set(ours))[:5]
         extra = sorted(set(ours) - set(ref))[:5]
         assert not missing and not extra, f"{disk} p{start} : absents d'ARGUS {missing} ; en trop {extra}"
@@ -91,10 +117,10 @@ def test_timeline_matches_mactime(workspace, image):
     assert compared > 100
 
 
-def _addr(ws, start) -> int:
+def _partition(ws, start):
     from argus.core.models import PartitionRecord
 
-    return ws.db.scalar(select(PartitionRecord.addr).where(PartitionRecord.start == start).order_by(PartitionRecord.id.desc()))
+    return ws.db.scalar(select(PartitionRecord).where(PartitionRecord.start == start).order_by(PartitionRecord.id.desc()))
 
 
 @pytest.mark.parametrize("image", DISKS_UNDER_TEST)
