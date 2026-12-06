@@ -27,7 +27,7 @@ jobs:
         run: sudo bash scripts/make_ewf_images.sh
       - name: Corpus de fichiers connus
         run: uv run --with pillow --no-project python scripts/make_corpus.py /tmp/corpus/files
-      - name: Disques MBR et GPT, sorties mmls, fls et icat
+      - name: Disques MBR et GPT, sorties mmls, fls, icat, blkls et mactime
         run: sudo TSK_PREFIX=${{ github.workspace }}/../tsk bash scripts/make_disk_images.sh /tmp/corpus/files tests/data/disks
       - name: Afficher les références
         run: |
@@ -39,6 +39,7 @@ jobs:
           for f in tests/data/disks/*.icat.json tests/data/disks/*.icat-supprimes.json tests/data/disks/*.ecrase.json; do
             echo "=== $f"; cat "$f"
           done
+          for f in tests/data/disks/*.mactime.csv; do echo "=== $f ($(wc -l < "$f") lignes)"; head -25 "$f"; done
           for f in tests/data/disks/*.blkls.txt; do
             echo "=== $f : $(grep -c '|a$' "$f") alloués, $(grep -c '|f$' "$f") libres"; head -5 "$f"
           done

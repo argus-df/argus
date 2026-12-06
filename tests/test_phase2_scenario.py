@@ -59,7 +59,7 @@ def test_operator_registers_technician_analyzes(tmp_path, fat16):
     hits = json.loads(argus(home, "evidence", "search", CASE, "E-01", "--mot-cle", "liste", "--json"))
     assert [h["chemin"] for h in hits] == ["DOSSIER/LISTE.CSV"]
     argus(home, "evidence", "export", CASE, "E-01", "--vers", str(tmp_path / "analyse.json"))
-    assert json.loads((tmp_path / "analyse.json").read_text(encoding="utf-8"))["format"] == "argus-analyse-v2"
+    assert json.loads((tmp_path / "analyse.json").read_text(encoding="utf-8"))["format"] == "argus-analyse-v3"
 
     # Le journal du dossier retrace chaque accès, refus compris, et la chaîne est intacte.
     log = json.loads(argus(home, "audit", "log", "--dossier", CASE, "--limite", "100", "--json"))

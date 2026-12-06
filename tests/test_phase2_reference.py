@@ -70,11 +70,13 @@ def test_listing_matches_fls(name, start):
 
 @pytest.mark.parametrize(("name", "start"), PARTS, ids=PART_IDS)
 def test_macb_match_body_file(name, start):
-    """Horodatages MACB, taille, mode et propriétaire identiques au format body de fls -m."""
+    """Horodatages MACB, taille, mode et propriétaire identiques au format body de fls -m.
+
+    Depuis la phase 4, la comparaison est intégrale : elle inclut les lignes
+    « ($FILE_NAME) » de NTFS, qu'ARGUS lit dans l'attribut lui-même.
+    """
     fs, _ = _fs(name, start)
-    # Lignes « ($FILE_NAME) » : dates de l'attribut $FILE_NAME de NTFS, non produites par ARGUS.
-    ref = _lines(DISKS / f"{name}.p{start}.body.txt", lambda line: " ($FILE_NAME)" not in line.split("|")[1])
-    _compare([n.body_line() for n in tree.walk(fs)], ref)
+    _compare([line for n in tree.walk(fs) for line in n.body_lines()], _lines(DISKS / f"{name}.p{start}.body.txt"))
 
 
 @pytest.mark.parametrize(("name", "start"), PARTS, ids=PART_IDS)

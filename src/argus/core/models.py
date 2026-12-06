@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -169,6 +169,8 @@ class PartitionRecord(Base):
     fs_type: Mapped[str | None] = mapped_column(String(32), default=None)
     fs_error: Mapped[str | None] = mapped_column(Text, default=None)
     mmls_line: Mapped[str | None] = mapped_column(Text, default=None)
+    # FAT, exFAT : horodatages en heure locale de l'appareil, conservés comme s'ils étaient UTC.
+    local_time: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class FileRecord(Base):
@@ -206,6 +208,14 @@ class FileRecord(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     fls_line: Mapped[str] = mapped_column(Text)
     body_line: Mapped[str] = mapped_column(Text)
+    # NTFS : dates de l'attribut $FILE_NAME, portées par la première entrée de chaque fiche MFT.
+    fn_attr_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    fn_size: Mapped[int | None] = mapped_column(Integer, default=None)
+    fn_atime_ns: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    fn_mtime_ns: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    fn_ctime_ns: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    fn_crtime_ns: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    fn_body_line: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class Recovery(Base):
@@ -280,3 +290,47 @@ class RecycleEntry(Base):
     original_path: Mapped[str] = mapped_column(Text)
     size: Mapped[int] = mapped_column(BigInteger)
     deleted_at_ns: Mapped[int] = mapped_column(BigInteger)
+
+
+# --- Phase 4 : chronologie ---------------------------------------------------------
+
+
+class Timeline(Base):
+    """Une construction de la chronologie d'un dossier, à partir des dernières analyses de ses preuves."""
+
+    __tablename__ = "timelines"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[str] = mapped_column(String(32))
+    finished_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | terminee
+    display_tz: Mapped[str] = mapped_column(String(64))  # fuseau d'affichage déclaré
+    source_tz: Mapped[str] = mapped_column(String(64))  # fuseau de l'appareil, pour FAT et exFAT
+    argus_version: Mapped[str] = mapped_column(String(32))
+    sources: Mapped[str] = mapped_column(Text)  # JSON : preuves, analyses, récupérations, empreintes
+    summary: Mapped[str] = mapped_column(Text, default="{}")  # JSON : décomptes
+
+
+class TimelineEvent(Base):
+    """Un instant d'une entrée : les horodatages égaux à la nanoseconde forment un seul événement (« macb »)."""
+
+    __tablename__ = "timeline_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    timeline_id: Mapped[int] = mapped_column(ForeignKey("timelines.id"), index=True)
+    ts_ns: Mapped[int] = mapped_column(BigInteger, index=True)  # UTC, nanosecondes depuis 1970
+    macb: Mapped[str] = mapped_column(String(4))  # « m.c. » ; « .... » pour une mise à la corbeille
+    source: Mapped[str] = mapped_column(String(16))  # SI | FN | FS | CORBEILLE
+    evidence_label: Mapped[str] = mapped_column(String(16))
+    partition_addr: Mapped[int] = mapped_column(Integer)
+    fs_type: Mapped[str | None] = mapped_column(String(32), default=None)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id"), default=None)
+    inode: Mapped[str] = mapped_column(String(64))
+    path: Mapped[str] = mapped_column(Text)  # chemin affiché, flux NTFS compris
+    deleted: Mapped[bool] = mapped_column(default=False)
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    mode: Mapped[str] = mapped_column(String(16), default="")
+    uid: Mapped[int] = mapped_column(BigInteger, default=0)
+    gid: Mapped[int] = mapped_column(BigInteger, default=0)
+    local_time: Mapped[bool] = mapped_column(default=False)  # converti depuis le fuseau de l'appareil
+    description: Mapped[str] = mapped_column(Text, default="")

@@ -37,7 +37,7 @@ from argus.services.cases import find_case
 
 HEAD_BYTES = 65536
 MAX_ERRORS_KEPT = 200
-EXPORT_FORMAT = "argus-analyse-v2"  # v2 : bloc « recuperation » (phase 3)
+EXPORT_FORMAT = "argus-analyse-v3"  # v2 : bloc « recuperation » (phase 3) ; v3 : dates $FILE_NAME, heure locale
 DELETED_WARNING = (
     "Fichier supprimé : contenu lu tel que The Sleuth Kit le restitue à partir des "
     "métadonnées subsistantes ; ses blocs ont pu être réalloués. Intégrité non établie."
@@ -106,7 +106,12 @@ def _file_record(node: tree.Node, analysis: Analysis, part: PartitionRecord, err
         extension=signatures.extension_of(node.stream or node.name),
         fls_line=node.fls_line(),
         body_line=node.body_line(),
+        fn_body_line=node.fn_body_line(),
     )
+    if node.fn is not None:
+        rec.fn_attr_id, rec.fn_size = node.fn.attr_id, node.fn.size
+        rec.fn_atime_ns, rec.fn_mtime_ns = node.fn.atime_ns, node.fn.mtime_ns
+        rec.fn_ctime_ns, rec.fn_crtime_ns = node.fn.ctime_ns, node.fn.crtime_ns
     if not node.is_regular_content or node.meta_type is None:
         return rec
     try:
@@ -178,6 +183,7 @@ def _index(db: Session, analysis: Analysis, ev: Evidence) -> tuple[int, list[str
         fs, fs_type, error = volumes.open_fs(img, offset)
         part.fs_type, part.fs_error = fs_type, error
         if fs is not None:
+            part.local_time = tree.is_local_time(fs)
             total += _index_fs(db, analysis, part, fs, errors)
     return total, errors
 
@@ -546,6 +552,10 @@ def export_document(db: Session, case: Case, ev: Evidence, analysis: Analysis) -
                 "type": r.type_letters, "supprime": r.deleted, "realloue": r.realloc, "taille": r.size,
                 "mode": r.mode, "uid": r.uid, "gid": r.gid,
                 "mtime_ns": r.mtime_ns, "atime_ns": r.atime_ns, "ctime_ns": r.ctime_ns, "crtime_ns": r.crtime_ns,
+                "file_name": None if r.fn_attr_id is None else {
+                    "attribut": r.fn_attr_id, "mtime_ns": r.fn_mtime_ns, "atime_ns": r.fn_atime_ns,
+                    "ctime_ns": r.fn_ctime_ns, "crtime_ns": r.fn_crtime_ns,
+                },
                 "sha256": r.sha256, "type_reel": r.real_type, "extension": r.extension,
                 "extension_coherente": r.coherent, "exif": json.loads(r.exif) if r.exif else None, "erreur": r.error,
             }  # fmt: skip
@@ -571,7 +581,7 @@ def export_document(db: Session, case: Case, ev: Evidence, analysis: Analysis) -
             {
                 "numero": p.addr, "emplacement": p.slot, "debut": p.start, "longueur": p.length,
                 "taille_secteur": p.sector_size, "description": p.description, "nature": p.kind,
-                "systeme_de_fichiers": p.fs_type, "erreur": p.fs_error,
+                "systeme_de_fichiers": p.fs_type, "erreur": p.fs_error, "heure_locale": p.local_time,
             }  # fmt: skip
             for p in parts
         ],

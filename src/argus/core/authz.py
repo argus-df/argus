@@ -64,6 +64,10 @@ CASE_ACTIONS: dict[str, int] = {
     "evidence.export": Level.TECHNICIEN,
     # Phase 3 : récupérer (fichiers supprimés, carving, corbeille)
     "evidence.recover": Level.TECHNICIEN,
+    # Phase 4 : construire, consulter et exporter la chronologie du dossier
+    "timeline.build": Level.TECHNICIEN,
+    "timeline.view": Level.TECHNICIEN,
+    "timeline.export": Level.TECHNICIEN,
     "case.close.request": Level.EXPERT,
     "case.close.approve": Level.EXPERT,
 }
@@ -73,7 +77,10 @@ CASE_ACTIONS: dict[str, int] = {
 ADMIN_CASE_ACTIONS = {"case.show", "audit.case", "case.close.approve"}
 
 # Actions qui modifient un dossier : interdites une fois le dossier clôturé.
-WRITE_ACTIONS = {"evidence.add", "evidence.analyze", "evidence.recover", "case.assign", "case.close.request", "case.close.approve"}
+WRITE_ACTIONS = {
+    "evidence.add", "evidence.analyze", "evidence.recover", "timeline.build",
+    "case.assign", "case.close.request", "case.close.approve",
+}  # fmt: skip
 
 # Actions hors dossier : niveau minimal.
 GLOBAL_ACTIONS: dict[str, int] = {

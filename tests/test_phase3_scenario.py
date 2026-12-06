@@ -70,5 +70,5 @@ def test_recover_disk_end_to_end(tmp_path, image):
 
     argus(home, "evidence", "export", CASE, "E-01", "--vers", str(tmp_path / "export.json"))
     doc = json.loads((tmp_path / "export.json").read_text(encoding="utf-8"))
-    assert doc["format"] == "argus-analyse-v2" and doc["recuperation"]["carving"]
+    assert doc["format"] == "argus-analyse-v3" and doc["recuperation"]["carving"]
     assert json.loads(argus(home, "audit", "verify", "--json"))["ok"]

@@ -23,18 +23,22 @@ from argus.core import clock
 from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
+from argus.forensics import timeline as tl
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 from argus.services import recovery as recovery_service
+from argus.services import timeline as timeline_service
 
 app = typer.Typer(help="ARGUS - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
 case_app = typer.Typer(help="Dossiers d'enquête.", no_args_is_help=True)
 evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
 audit_app = typer.Typer(help="Journal d'audit.", no_args_is_help=True)
+timeline_app = typer.Typer(help="Chronologie du dossier (horodatages des systèmes de fichiers).", no_args_is_help=True)
 app.add_typer(user_app, name="user")
 app.add_typer(case_app, name="case")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(audit_app, name="audit")
+app.add_typer(timeline_app, name="timeline")
 
 console = Console(highlight=False)
 _paths: Paths | None = None
@@ -690,6 +694,116 @@ def evidence_recycle_bin(number: str, label: str, as_json: JsonOpt = False) -> N
                       f"id {r['contenu_id']}" if r["contenu_id"] else "[red]absent[/red]")  # fmt: skip
     console.print(table)
     console.print(f"{len(rows)} élément(s) dans la corbeille")
+
+
+# --- Chronologie (phase 4) ---------------------------------------------------
+
+TzOpt = Annotated[str | None, typer.Option("--tz", help="Fuseau d'affichage (IANA), par défaut celui de la construction.")]
+SinceOpt = Annotated[str | None, typer.Option("--depuis", help="Début : AAAA-MM-JJ ou AAAA-MM-JJTHH:MM[:SS], dans le fuseau d'affichage.")]
+UntilOpt = Annotated[str | None, typer.Option("--jusqua", help="Fin incluse, même format ; une date seule couvre toute la journée.")]
+TypeOpt = Annotated[list[str] | None, typer.Option("--type", help="m, a, c, b ou suppression ; répétable.")]
+PathOpt = Annotated[str | None, typer.Option("--chemin", help="Chemin : texte contenu, ou motif avec * et ?.")]
+EvidenceOpt = Annotated[str | None, typer.Option("--preuve", help="Une seule preuve (E-01...).")]
+SourceOpt = Annotated[list[str] | None, typer.Option("--source", help="SI, FN, FS ou CORBEILLE ; répétable.")]
+DeletedOpt = Annotated[bool, typer.Option("--supprimes", help="Seulement les entrées supprimées.")]
+
+
+def _filter(depuis, jusqua, types, chemin, preuve, sources, supprimes) -> timeline_service.EventFilter:
+    return timeline_service.EventFilter(
+        since=depuis, until=jusqua, types=tuple(types or ()), path=chemin, evidence=preuve,
+        sources=tuple(s.upper() for s in sources or ()), deleted_only=supprimes,
+    )  # fmt: skip
+
+
+@timeline_app.command("build")
+@handle_errors
+def timeline_build(
+    number: str,
+    tz: Annotated[str, typer.Option("--tz", help="Fuseau d'affichage déclaré (IANA), ex. Africa/Dakar.")] = "UTC",
+    source_tz: Annotated[
+        str | None, typer.Option("--fuseau-source", help="Fuseau de l'appareil pour les heures FAT et exFAT (défaut : --tz).")
+    ] = None,
+) -> None:
+    """Construit la chronologie du dossier à partir de la dernière analyse de chaque preuve."""
+    with open_db() as db:
+        run = timeline_service.build(db, current_actor(db), number, tz, source_tz)
+    summary = json.loads(run.summary)
+    console.print(f"[green]Chronologie {run.id} construite[/green] : {summary['evenements']} événement(s), stockés en UTC.")
+    console.print(f"  Fuseau d'affichage : {run.display_tz}")
+    for src in json.loads(run.sources):
+        line = f"  {src['preuve']} : analyse {src['analyse']}, image {src['sha256_image'][:16]}…"
+        if src["heure_locale"]:
+            line += f" ; heure locale FAT/exFAT ({', '.join(src['heure_locale'])}) lue dans le fuseau {run.source_tz}"
+        if src["recuperation"] is None:
+            line += " ; corbeille non lue (« argus evidence recover » l'ajoute)"
+        console.print(line)
+    for label in summary["preuves_non_analysees"]:
+        console.print(f"  [yellow]{label} : non analysée, absente de la chronologie[/yellow]")
+    if summary["premier"]:
+        console.print(f"  Du {summary['premier']} au {summary['dernier']} (UTC)")
+
+
+def timeline_row(e, zone) -> dict:
+    return {
+        "id": e.id, "date": tl.format_local(e.ts_ns, zone), "date_utc": tl.format_utc(e.ts_ns), "macb": e.macb,
+        "source": e.source, "preuve": e.evidence_label, "partition": e.partition_addr, "inode": e.inode,
+        "chemin": "/" + e.path, "supprime": e.deleted, "taille": e.size, "fichier_id": e.file_id,
+        "heure_locale_convertie": e.local_time, "description": e.description,
+    }  # fmt: skip
+
+
+@timeline_app.command("show")
+@handle_errors
+def timeline_show(
+    number: str,
+    depuis: SinceOpt = None,
+    jusqua: UntilOpt = None,
+    types: TypeOpt = None,
+    chemin: PathOpt = None,
+    preuve: EvidenceOpt = None,
+    sources: SourceOpt = None,
+    supprimes: DeletedOpt = False,
+    tz: TzOpt = None,
+    limite: Annotated[int, typer.Option(help="Nombre maximal de lignes affichées (0 : toutes).")] = 200,
+    as_json: JsonOpt = False,
+) -> None:
+    """Affiche les événements de la dernière chronologie, filtrés, dans le fuseau d'affichage."""
+    flt = _filter(depuis, jusqua, types, chemin, preuve, sources, supprimes)
+    with open_db() as db:
+        view = timeline_service.events(db, current_actor(db), number, flt, tz, limite or None)
+    rows = [timeline_row(e, view.zone) for e in view.events]
+    if as_json:
+        return emit_json(rows)
+    table = Table(f"Date ({view.zone.key})", "macb", "Source", "Preuve", "Chemin", "Taille")
+    for r in rows:
+        path = r["chemin"] + (" [red](supprimé)[/red]" if r["supprime"] else "")
+        table.add_row(r["date"], r["macb"], r["source"], r["preuve"], path, str(r["taille"]))
+    console.print(table)
+    shown = f"{len(rows)} sur {view.total}" if len(rows) < view.total else str(view.total)
+    console.print(f"{shown} événement(s) — chronologie {view.timeline.id}")
+
+
+@timeline_app.command("export")
+@handle_errors
+def timeline_export(
+    number: str,
+    vers: Annotated[Path, typer.Option(help="Fichier CSV à créer.")],
+    depuis: SinceOpt = None,
+    jusqua: UntilOpt = None,
+    types: TypeOpt = None,
+    chemin: PathOpt = None,
+    preuve: EvidenceOpt = None,
+    sources: SourceOpt = None,
+    supprimes: DeletedOpt = False,
+    tz: TzOpt = None,
+) -> None:
+    """Exporte les événements filtrés en CSV, avec leur fiche de provenance."""
+    flt = _filter(depuis, jusqua, types, chemin, preuve, sources, supprimes)
+    with open_db() as db:
+        result = timeline_service.export_csv(db, current_actor(db), number, vers, flt, tz)
+    console.print(f"{result.count} événement(s) exportés : {result.path}")
+    console.print(f"  SHA-256 : {result.sha256}")
+    console.print(f"  Provenance : {result.provenance_path}")
 
 
 # --- Journal -----------------------------------------------------------------

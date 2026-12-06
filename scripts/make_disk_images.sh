@@ -167,6 +167,8 @@ references() {  # $1 = chemin de l'image
   awk '$1 ~ /^[0-9]+:$/ && $2 != "Meta" && $2 !~ /^-+$/ {print $3+0}' "$base.mmls.txt" | while read -r start; do
     fls -r -p -o "$start" "$img" > "$base.p$start.fls.txt"
     fls -r -m / -o "$start" "$img" > "$base.p$start.body.txt"
+    # Chronologie de référence : mactime sur ce body, dates ISO 8601 en UTC, séparateur virgule
+    mactime -b "$base.p$start.body.txt" -d -y -z UTC > "$base.p$start.mactime.csv"
     fsstat -o "$start" "$img" | grep -m1 'File System Type:' > "$base.p$start.fstype.txt"
     # Allocation de chaque bloc, telle que TSK la lit (« adresse|a » ou « adresse|f »)
     blkls -l -e -o "$start" "$img" > "$base.p$start.blkls.txt"
