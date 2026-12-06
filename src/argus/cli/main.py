@@ -23,9 +23,11 @@ from argus.core import clock
 from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
+from argus.core.models import User
 from argus.forensics import timeline as tl
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 from argus.services import recovery as recovery_service
+from argus.services import report as report_service
 from argus.services import timeline as timeline_service
 
 app = typer.Typer(help="ARGUS - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
@@ -33,12 +35,14 @@ user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is
 case_app = typer.Typer(help="Dossiers d'enquête.", no_args_is_help=True)
 evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
 audit_app = typer.Typer(help="Journal d'audit.", no_args_is_help=True)
+report_app = typer.Typer(help="Rapports d'expertise signés.", no_args_is_help=True)
 timeline_app = typer.Typer(help="Chronologie du dossier (horodatages des systèmes de fichiers).", no_args_is_help=True)
 app.add_typer(user_app, name="user")
 app.add_typer(case_app, name="case")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(audit_app, name="audit")
 app.add_typer(timeline_app, name="timeline")
+app.add_typer(report_app, name="report")
 
 console = Console(highlight=False)
 _paths: Paths | None = None
@@ -804,6 +808,68 @@ def timeline_export(
     console.print(f"{result.count} événement(s) exportés : {result.path}")
     console.print(f"  SHA-256 : {result.sha256}")
     console.print(f"  Provenance : {result.provenance_path}")
+
+
+# --- Rapports (phase 5) --------------------------------------------------------
+
+
+@report_app.command("generate")
+@handle_errors
+def report_generate(
+    number: str,
+    vers: Annotated[Path, typer.Option(help="Répertoire où écrire le rapport.")] = Path("."),
+    fmt: Annotated[str, typer.Option("--format", help="Format du rapport (pdf, accompagné de ses données JSON).")] = "pdf",
+) -> None:
+    """Établit le rapport du dossier, le signe avec la clé de l'installation (L3) et l'inscrit au journal."""
+    if fmt.lower() != "pdf":
+        raise ValidationError("Seul le format pdf est disponible (les données sont jointes en JSON).")
+    passphrase = typer.prompt("Phrase de passe de la clé de signature", hide_input=True)
+    with open_db() as db:
+        result = report_service.generate(db, current_actor(db), paths(), number, vers, passphrase)
+    r = result.report
+    console.print(f"[green]Rapport {r.label} établi et signé.[/green]")
+    console.print(f"  PDF : {result.pdf_path}")
+    console.print(f"  Données : {result.json_path}")
+    console.print(f"  Signature : {result.signature_path}")
+    console.print(f"  SHA-256 du PDF : {r.pdf_sha256} (inscrit au journal)")
+
+
+@report_app.command("list")
+@handle_errors
+def report_list(number: str, as_json: JsonOpt = False) -> None:
+    """Rapports signés du dossier."""
+    with open_db() as db:
+        reports = report_service.list_reports(db, current_actor(db), number)
+        rows = [
+            {"id": r.id, "numero": r.label, "etabli_le": r.created_at, "par": db.get(User, r.actor_id).username,
+             "sha256_pdf": r.pdf_sha256, "fichier": r.path}  # fmt: skip
+            for r in reports
+        ]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Rapport", "Établi le (UTC)", "Par", "SHA-256 du PDF")
+    for r in rows:
+        table.add_row(r["numero"], r["etabli_le"][:19], r["par"], r["sha256_pdf"])
+    console.print(table)
+
+
+@report_app.command("verify")
+@handle_errors
+def report_verify(fichier: Path, as_json: JsonOpt = False) -> None:
+    """Vérifie un rapport : empreintes, signature, inscription dans la base et au journal."""
+    with open_db() as db:
+        v = report_service.verify(db, current_actor(db), paths(), fichier)
+    if as_json:
+        emit_json({"ok": v.ok, "rapport": v.manifest.get("numero") if v.manifest else None,
+                   "controles": v.checks, "problemes": v.problems})  # fmt: skip
+    else:
+        for check in v.checks:
+            console.print(f"  [green]conforme[/green] : {check}")
+        for problem in v.problems:
+            console.print(f"  [red]ÉCHEC : {problem}[/red]")
+        console.print("[green]Rapport authentique et intact.[/green]" if v.ok else "[red]RAPPORT NON CONFORME.[/red]")
+    if not v.ok:
+        raise typer.Exit(IntegrityFailure.exit_code)
 
 
 # --- Journal -----------------------------------------------------------------

@@ -68,6 +68,9 @@ CASE_ACTIONS: dict[str, int] = {
     "timeline.build": Level.TECHNICIEN,
     "timeline.view": Level.TECHNICIEN,
     "timeline.export": Level.TECHNICIEN,
+    # Phase 5 : établir et signer un rapport (L3), consulter la liste des rapports (L2)
+    "report.generate": Level.EXPERT,
+    "report.list": Level.TECHNICIEN,
     "case.close.request": Level.EXPERT,
     "case.close.approve": Level.EXPERT,
 }
@@ -86,6 +89,8 @@ WRITE_ACTIONS = {
 GLOBAL_ACTIONS: dict[str, int] = {
     "audit.verify": Level.OPERATEUR,
     "audit.seal": Level.EXPERT,
+    # Vérifier un rapport (fichiers, signature, journal) : à la portée de tout compte, comme le journal.
+    "report.verify": Level.OPERATEUR,
 }
 
 UNKNOWN_CASE = "Dossier inconnu ou non autorisé."

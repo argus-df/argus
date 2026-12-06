@@ -334,3 +334,23 @@ class TimelineEvent(Base):
     gid: Mapped[int] = mapped_column(BigInteger, default=0)
     local_time: Mapped[bool] = mapped_column(default=False)  # converti depuis le fuseau de l'appareil
     description: Mapped[str] = mapped_column(Text, default="")
+
+
+# --- Phase 5 : rapports ----------------------------------------------------------------
+
+
+class Report(Base):
+    """Un rapport établi et signé ; ses empreintes figurent aussi au journal d'audit."""
+
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | signe
+    label: Mapped[str | None] = mapped_column(String(64), default=None)  # CASE-2026-001-R001
+    path: Mapped[str | None] = mapped_column(Text, default=None)
+    pdf_sha256: Mapped[str | None] = mapped_column(String(64), default=None)
+    json_sha256: Mapped[str | None] = mapped_column(String(64), default=None)
+    signature: Mapped[str | None] = mapped_column(String(128), default=None)
+    key_fingerprint: Mapped[str] = mapped_column(String(64))

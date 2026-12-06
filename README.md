@@ -31,3 +31,4 @@ indiquée.
 - Phase 2 — analyse disque (partitions, arborescence MACB, extraction tracée, types réels, EXIF, recherche) : [docs/phase2.md](docs/phase2.md).
 - Phase 3 — récupération (fichiers supprimés, carving, corbeille Windows) : [docs/phase3.md](docs/phase3.md).
 - Phase 4 — chronologie (UTC, fuseau déclaré, filtres, export CSV) : [docs/phase4.md](docs/phase4.md).
+- Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
