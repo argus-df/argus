@@ -24,6 +24,7 @@ from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
+from argus.services import recovery as recovery_service
 
 app = typer.Typer(help="ARGUS - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
@@ -553,6 +554,142 @@ def evidence_export(number: str, label: str, vers: Annotated[Path, typer.Option(
     with open_db() as db:
         dest = analysis.export(db, current_actor(db), number, label, vers)
     console.print(f"Export écrit : {dest}")
+
+
+# --- Récupération (phase 3) -------------------------------------------------------
+
+STATE_STYLE = {"intact": "green", "recupere": "green", "partiel": "yellow", "altere": "red",
+               "fragment": "red", "metadonnees_seules": "red"}  # fmt: skip
+
+
+def _styled(state: str) -> str:
+    return f"[{STATE_STYLE.get(state, 'white')}]{recovery_service.STATE_LABELS.get(state, state)}[/]"
+
+
+@evidence_app.command("recover")
+@handle_errors
+def evidence_recover(number: str, label: str) -> None:
+    """Revérifie l'image, classe les fichiers supprimés, carve l'espace libre, lit la corbeille."""
+    with open_db() as db:
+        run = recovery_service.recover(db, current_actor(db), number, label)
+    console.print(f"[green]Récupération {run.id} terminée[/green] : empreinte revérifiée.")
+    for addr, s in json.loads(run.summary).items():
+        if "erreur" in s:
+            console.print(f"  Partition {addr} ({s['systeme_de_fichiers']}) : [red]{s['erreur']}[/red]")
+            continue
+        deleted = ", ".join(f"{n} {recovery_service.STATE_LABELS[k]}" for k, n in s["supprimes"].items()) or "aucun"
+        carved = ", ".join(f"{n} {k}" for k, n in s["carving"].items()) or "rien"
+        console.print(f"  Partition {addr} ({s['systeme_de_fichiers']}) : {s['octets_non_alloues']} octets libres")
+        console.print(f"    Supprimés : {deleted}")
+        console.print(f"    Carving : {carved} ; corbeille : {s['corbeille']} élément(s)")
+    errors = json.loads(run.errors)
+    if errors:
+        console.print(f"[yellow]{len(errors)} erreur(s) :[/yellow] " + " ; ".join(errors[:5]))
+
+
+def deleted_row(v) -> dict:
+    s, f = v.state, v.file
+    return {
+        "id": f.id, "partition": v.partition.addr, "chemin": f.path + (f":{f.stream}" if f.stream else ""),
+        "inode": f.inode, "taille": f.size, "etat": s.state, "confiance": s.confidence, "methode": s.method,
+        "motif": s.reason, "blocs_decrits": s.blocks_described, "blocs_realloues": s.blocks_reallocated,
+        "resident": s.resident, "sha256": s.sha256, "type_reel": s.real_type, "controle": s.check_status,
+    }  # fmt: skip
+
+
+@evidence_app.command("deleted")
+@handle_errors
+def evidence_deleted(
+    number: str,
+    label: str,
+    etat: Annotated[str | None, typer.Option(help="intact, partiel ou metadonnees_seules.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Fichiers supprimés dont les métadonnées subsistent, avec leur état et sa justification."""
+    with open_db() as db:
+        rows = [deleted_row(v) for v in recovery_service.deleted(db, current_actor(db), number, label, etat)]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Id", "P.", "Chemin", "Taille", "État", "Confiance", "Motif")
+    for r in rows:
+        table.add_row(str(r["id"]), str(r["partition"]), r["chemin"], str(r["taille"]), _styled(r["etat"]),
+                      r["confiance"] or "", r["motif"])  # fmt: skip
+    console.print(table)
+    console.print(f"{len(rows)} fichier(s) supprimé(s). Extraction : « evidence extract » avec l'id.")
+
+
+def carved_row(v) -> dict:
+    c = v.item
+    return {
+        "id": c.id, "partition": v.partition.addr, "offset_image": c.image_offset, "taille": c.length,
+        "type": c.kind, "etat": c.state, "confiance": c.confidence, "methode": c.method, "controle": c.check_status,
+        "detail": c.detail, "sha256": c.sha256, "blocs": json.loads(c.block_runs),
+        "fichier_supprime": (v.matches.path if v.matches else None),
+    }  # fmt: skip
+
+
+@evidence_app.command("carved")
+@handle_errors
+def evidence_carved(
+    number: str,
+    label: str,
+    etat: Annotated[str | None, typer.Option(help="recupere, altere ou fragment.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Objets trouvés par carving dans l'espace non alloué, avec méthode et confiance."""
+    with open_db() as db:
+        rows = [carved_row(v) for v in recovery_service.carved(db, current_actor(db), number, label, etat)]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Id", "P.", "Offset", "Taille", "Type", "État", "Confiance", "Supprimé correspondant", "Contrôle")
+    for r in rows:
+        table.add_row(str(r["id"]), str(r["partition"]), str(r["offset_image"]), str(r["taille"]), r["type"],
+                      _styled(r["etat"]), r["confiance"], r["fichier_supprime"] or "", r["detail"])  # fmt: skip
+    console.print(table)
+    console.print(f"{len(rows)} objet(s). Seuls les objets « récupéré » sont des fichiers complets et contrôlés.")
+
+
+@evidence_app.command("extract-carved")
+@handle_errors
+def evidence_extract_carved(
+    number: str,
+    label: str,
+    carved_id: int,
+    vers: Annotated[Path, typer.Option(help="Dossier de destination.")],
+) -> None:
+    """Extrait un objet carvé avec sa fiche de provenance (méthode, confiance, blocs)."""
+    with open_db() as db:
+        result = recovery_service.extract_carved(db, current_actor(db), number, label, carved_id, vers)
+    console.print(f"Extrait : {result.path}")
+    console.print(f"  SHA-256 : {result.sha256}")
+    console.print(f"  Provenance : {result.provenance_path}")
+    if result.state != "recupere":
+        console.print(f"[red]{recovery_service.CARVED_WARNING[result.state]}[/red]")
+
+
+@evidence_app.command("recycle-bin")
+@handle_errors
+def evidence_recycle_bin(number: str, label: str, as_json: JsonOpt = False) -> None:
+    """Corbeille Windows : chemin d'origine et date de suppression de chaque élément ($I / $R)."""
+    with open_db() as db:
+        views = recovery_service.recycle_bin(db, current_actor(db), number, label)
+    rows = [
+        {
+            "fiche_id": v.info.id, "fiche": v.info.path, "contenu_id": v.content.id if v.content else None,
+            "contenu": v.content.path if v.content else None, "version": v.entry.version,
+            "chemin_origine": v.entry.original_path, "taille": v.entry.size,
+            "supprime_le": clock.iso_ns(v.entry.deleted_at_ns), "sha256_contenu": v.content.sha256 if v.content else None,
+        }  # fmt: skip
+        for v in views
+    ]
+    if as_json:
+        return emit_json(rows)
+    table = Table("Supprimé le (UTC)", "Chemin d'origine", "Taille", "Contenu ($R)")
+    for r in rows:
+        table.add_row(r["supprime_le"][:19], r["chemin_origine"], str(r["taille"]),
+                      f"id {r['contenu_id']}" if r["contenu_id"] else "[red]absent[/red]")  # fmt: skip
+    console.print(table)
+    console.print(f"{len(rows)} élément(s) dans la corbeille")
 
 
 # --- Journal -----------------------------------------------------------------

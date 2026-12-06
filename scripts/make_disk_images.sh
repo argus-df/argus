@@ -176,13 +176,14 @@ import hashlib, json, re, subprocess, sys
 img, start, fls_path, base = sys.argv[1:]
 allocated, deleted = {}, {}
 for line in open(fls_path, encoding="utf-8", errors="surrogateescape"):
-    m = re.match(r"^r/r (\* )?(\S+?)(\(realloc\))?:\t(.*)$", line.rstrip("\n"))
+    # « r/r » : fichier ; « -/r » : nom supprimé de type non renseigné (NTFS, orphelins)
+    m = re.match(r"^[r-]/r (\* )?(\S+?)(\(realloc\))?:\t(.*)$", line.rstrip("\n"))
     if not m:
         continue
     star, inode, realloc, path = m.groups()
     run = subprocess.run(["icat", "-o", start, img, inode], capture_output=True)
     if not star:
-        assert run.returncode == 0, run.stderr
+        assert run.returncode == 0 and line.startswith("r/r"), (line, run.stderr)
         allocated[f"{inode}\t{path}"] = {"size": len(run.stdout), "sha256": hashlib.sha256(run.stdout).hexdigest()}
     else:
         deleted[f"{inode}\t{path}"] = {

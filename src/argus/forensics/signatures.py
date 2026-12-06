@@ -13,6 +13,7 @@ Règles de décision, volontairement prudentes :
 
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -55,6 +56,9 @@ EXTENSIONS: dict[str, set[str]] = {
 GENERIC_EXTENSIONS = {"bin", "dat", "tmp", "raw", "img", "dump", "dmp", "bak", "old", "out"}
 
 STRONG_EXTENSIONS = {ext: kind for kind, exts in EXTENSIONS.items() for ext in exts if ext}
+
+# Fichier $I de la corbeille Windows : il garde l'extension du fichier supprimé.
+RECYCLE_INFO = re.compile(r"^\$I[0-9A-Za-z]{6}(\.|$)")
 
 
 @dataclass(frozen=True)
@@ -162,6 +166,8 @@ def verdict(name: str, head: bytes) -> TypeVerdict:
     ext = extension_of(name)
     if kind == "vide":
         return TypeVerdict(kind, ext, None, "Fichier vide.")
+    if RECYCLE_INFO.match(name) and kind == "inconnu":
+        return TypeVerdict(kind, ext, None, "Fiche $I de la corbeille Windows : l'extension est celle du fichier supprimé.")
     if ext in GENERIC_EXTENSIONS:
         return TypeVerdict(kind, ext, None, f"Extension générique .{ext} : pas de conclusion.")
     if kind in EXTENSIONS:

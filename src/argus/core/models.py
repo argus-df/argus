@@ -206,3 +206,77 @@ class FileRecord(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     fls_line: Mapped[str] = mapped_column(Text)
     body_line: Mapped[str] = mapped_column(Text)
+
+
+class Recovery(Base):
+    """Une récupération (phase 3) sur une analyse : fichiers supprimés, carving, corbeille."""
+
+    __tablename__ = "recoveries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[str] = mapped_column(String(32))
+    finished_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | terminee | echec
+    image_sha256: Mapped[str] = mapped_column(String(64))
+    argus_version: Mapped[str] = mapped_column(String(32))
+    tsk_version: Mapped[str] = mapped_column(String(32))
+    summary: Mapped[str] = mapped_column(Text, default="{}")  # JSON : décomptes par partition
+    errors: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON
+
+
+class DeletedFileState(Base):
+    """État d'un fichier supprimé dont les métadonnées subsistent (EF-30)."""
+
+    __tablename__ = "deleted_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recovery_id: Mapped[int] = mapped_column(ForeignKey("recoveries.id"), index=True)
+    file_id: Mapped[int] = mapped_column(ForeignKey("files.id"))
+    state: Mapped[str] = mapped_column(String(24))  # intact | partiel | metadonnees_seules
+    confidence: Mapped[str | None] = mapped_column(String(8), default=None)  # elevee | moyenne | faible
+    method: Mapped[str] = mapped_column(String(100))
+    reason: Mapped[str] = mapped_column(Text)
+    resident: Mapped[bool] = mapped_column(default=False)
+    blocks_described: Mapped[int] = mapped_column(BigInteger, default=0)
+    blocks_reallocated: Mapped[int] = mapped_column(BigInteger, default=0)
+    first_block: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    restored_size: Mapped[int] = mapped_column(BigInteger, default=0)
+    sha256: Mapped[str | None] = mapped_column(String(64), default=None)
+    real_type: Mapped[str | None] = mapped_column(String(16), default=None)
+    check_status: Mapped[str | None] = mapped_column(String(16), default=None)
+    check_detail: Mapped[str | None] = mapped_column(Text, default=None)
+
+
+class CarvedRecord(Base):
+    """Un objet trouvé par carving dans l'espace non alloué (EF-31, EF-32)."""
+
+    __tablename__ = "carved_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recovery_id: Mapped[int] = mapped_column(ForeignKey("recoveries.id"), index=True)
+    partition_id: Mapped[int] = mapped_column(ForeignKey("partitions.id"))
+    image_offset: Mapped[int] = mapped_column(BigInteger)  # octet de l'image où commence l'objet
+    length: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(String(16))
+    state: Mapped[str] = mapped_column(String(16))  # recupere | altere | fragment
+    confidence: Mapped[str] = mapped_column(String(8))
+    method: Mapped[str] = mapped_column(String(100))
+    check_status: Mapped[str] = mapped_column(String(16))
+    detail: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+    block_runs: Mapped[str] = mapped_column(Text)  # JSON : [[premier bloc, nombre], ...]
+    block_size: Mapped[int] = mapped_column(Integer)
+    matches_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id"), default=None)
+
+
+class RecycleEntry(Base):
+    """Un élément de la corbeille Windows : fichier $I et, s'il subsiste, son $R (EF-33)."""
+
+    __tablename__ = "recycle_entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recovery_id: Mapped[int] = mapped_column(ForeignKey("recoveries.id"), index=True)
+    info_file_id: Mapped[int] = mapped_column(ForeignKey("files.id"))
+    content_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id"), default=None)
+    version: Mapped[int] = mapped_column(Integer)
+    original_path: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(BigInteger)
+    deleted_at_ns: Mapped[int] = mapped_column(BigInteger)

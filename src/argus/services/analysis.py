@@ -28,7 +28,7 @@ from argus.core import clock
 from argus.core.authz import Actor
 from argus.core.errors import IntegrityFailure, NotFound, ValidationError
 from argus.core.hashing import hash_files
-from argus.core.models import Analysis, Case, Evidence, FileRecord, PartitionRecord
+from argus.core.models import Analysis, Case, DeletedFileState, Evidence, FileRecord, PartitionRecord, Recovery
 from argus.core.operations import operation
 from argus.forensics import exif as exif_mod
 from argus.forensics import signatures, tree, volumes
@@ -37,7 +37,7 @@ from argus.services.cases import find_case
 
 HEAD_BYTES = 65536
 MAX_ERRORS_KEPT = 200
-EXPORT_FORMAT = "argus-analyse-v1"
+EXPORT_FORMAT = "argus-analyse-v2"  # v2 : bloc « recuperation » (phase 3)
 DELETED_WARNING = (
     "Fichier supprimé : contenu lu tel que The Sleuth Kit le restitue à partir des "
     "métadonnées subsistantes ; ses blocs ont pu être réalloués. Intégrité non établie."
@@ -182,22 +182,27 @@ def _index(db: Session, analysis: Analysis, ev: Evidence) -> tuple[int, list[str
     return total, errors
 
 
+def verify_image(ev: Evidence, op, what: str):
+    """Recalcule l'empreinte de l'image (EF-12). Renvoie (empreintes, message si l'image a changé)."""
+    digests = hash_files(_segments(ev))
+    ev.last_verified_at = clock.now_iso()
+    if digests.sha256 == ev.sha256 and digests.sha512 == ev.sha512:
+        return digests, None
+    ev.status = "compromise"
+    op.outcome = "discordance"
+    op.params.update(sha256_attendu=ev.sha256, sha256_calcule=digests.sha256)
+    op.detail = f"EMPREINTES DIFFÉRENTES : {what} refusée, preuve compromise"
+    return digests, f"La preuve {ev.label} ne correspond plus à son empreinte d'enregistrement : {what} refusée."
+
+
 def analyze(db: Session, actor: Actor | None, number: str, label: str) -> Analysis:
     """Revérifie l'empreinte de l'image puis l'indexe entièrement."""
     case = find_case(db, number)
-    compromised = None
     with operation(db, actor, "evidence.analyze", case=case, case_number=number) as op:
         op.evidence_label = label
         ev = _evidence(db, case, label)
-        digests = hash_files(_segments(ev))
-        ev.last_verified_at = clock.now_iso()
-        if digests.sha256 != ev.sha256 or digests.sha512 != ev.sha512:
-            ev.status = "compromise"
-            op.outcome = "discordance"
-            op.params.update(sha256_attendu=ev.sha256, sha256_calcule=digests.sha256)
-            op.detail = "EMPREINTES DIFFÉRENTES : analyse refusée, preuve compromise"
-            compromised = f"La preuve {label} ne correspond plus à son empreinte d'enregistrement : analyse refusée."
-        else:
+        digests, compromised = verify_image(ev, op, "analyse")
+        if not compromised:
             analysis = Analysis(
                 evidence_id=ev.id, actor_id=actor.user_id, started_at=clock.now_iso(), image_sha256=digests.sha256,
                 argus_version=__version__, tsk_version=tsk_version(),
@@ -391,6 +396,12 @@ def extract(db: Session, actor: Actor | None, number: str, label: str, file_id: 
         }
         if rec.deleted:
             provenance["avertissement"] = DELETED_WARNING
+            state = _deleted_state(db, rec)
+            if state is not None:
+                provenance["recuperation"] = {
+                    "methode": state.method, "etat": state.state, "confiance": state.confidence, "motif": state.reason,
+                    "sha256_recuperation": state.sha256, "concordance": state.sha256 == result.sha256,
+                }  # fmt: skip
         sidecar.write_text(json.dumps(provenance, indent=2, ensure_ascii=False), encoding="utf-8")
         os.chmod(sidecar, stat.S_IREAD)
 
@@ -401,6 +412,17 @@ def extract(db: Session, actor: Actor | None, number: str, label: str, file_id: 
         else:
             op.detail = f"Extrait vers {target}"
     return result
+
+
+def _deleted_state(db: Session, rec: FileRecord) -> DeletedFileState | None:
+    """État de récupération (phase 3) d'une entrée supprimée, dans la dernière récupération de son analyse."""
+    return db.scalar(
+        select(DeletedFileState)
+        .join(Recovery, Recovery.id == DeletedFileState.recovery_id)
+        .where(DeletedFileState.file_id == rec.id, Recovery.status == "terminee")
+        .order_by(Recovery.id.desc())
+        .limit(1)
+    )
 
 
 # --- Recherche ---------------------------------------------------------------------
@@ -531,6 +553,15 @@ def export_document(db: Session, case: Case, ev: Evidence, analysis: Analysis) -
         ),
         key=lambda f: (f["partition"], f["chemin"], f["flux"] or "", f["inode"]),
     )
+    from argus.services import recovery  # import tardif : recovery s'appuie sur ce module
+
+    recuperation, recovery_run = recovery.export_section(db, analysis)
+    execution = {
+        "analyse": analysis.id, "debut": analysis.started_at, "fin": analysis.finished_at,
+        "image_sha256_verifiee": analysis.image_sha256, "argus": analysis.argus_version, "tsk": analysis.tsk_version,
+    }  # fmt: skip
+    if recovery_run:
+        execution["recuperation"] = recovery_run
     return {
         "format": EXPORT_FORMAT,
         "dossier": case.number,
@@ -546,8 +577,6 @@ def export_document(db: Session, case: Case, ev: Evidence, analysis: Analysis) -
         ],
         "fichiers": fichiers,
         "erreurs_de_lecture": json.loads(analysis.errors),
-        "execution": {
-            "analyse": analysis.id, "debut": analysis.started_at, "fin": analysis.finished_at,
-            "image_sha256_verifiee": analysis.image_sha256, "argus": analysis.argus_version, "tsk": analysis.tsk_version,
-        },  # fmt: skip
+        "recuperation": recuperation,
+        "execution": execution,
     }
