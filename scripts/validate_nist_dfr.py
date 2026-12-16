@@ -68,7 +68,9 @@ def fetch(entry: dict, folder: Path, download: bool) -> Path:
             raise SystemExit(f"{archive} absent (relancer avec --telecharger)")
         folder.mkdir(parents=True, exist_ok=True)
         part = archive.with_suffix(".part")
-        with urllib.request.urlopen(entry["url"], timeout=300) as r, open(part, "wb") as out:  # noqa: S310 (URL figée)
+        # Le serveur du NIST refuse l'agent par défaut de urllib (« Python-urllib ») : erreur 403.
+        req = urllib.request.Request(entry["url"], headers={"User-Agent": "argus-validation/1.0"})
+        with urllib.request.urlopen(req, timeout=300) as r, open(part, "wb") as out:  # noqa: S310 (URL figée)
             shutil.copyfileobj(r, out)
         part.replace(archive)
     got = sha256_file(archive)
