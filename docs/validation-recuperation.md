@@ -168,8 +168,9 @@ système `$BadClus:$Bad` (un fichier creux de la taille du volume), sans conséq
   constaté avec ses outils de 2012.
 - **Appariement.** Quatre fichiers sont appariés par contenu et non par nom ; un appariement par
   contenu ne peut pas révéler un faux intact sur ces quatre-là.
-- **Plateformes.** Exécution locale sur Windows uniquement à la date de ce dossier. Les résultats
-  Ubuntu dépendent du premier run du job `nist-validation`.
+- **Plateformes.** Exécution locale sur Windows 11, puis en CI sur Ubuntu et Windows (run GitHub
+  Actions 49863583358, commit dd57379) : les 94 verdicts sont identiques sur les trois. Seules les
+  durées diffèrent (dfr-07-ext : 72 s sur Ubuntu, 197 s sur Windows).
 - **Fonctions non couvertes.** Le carving tourne pendant la récupération mais n'est pas évalué ici :
   les fichiers du jeu DFR sont du texte, sans signature. La corbeille Windows n'est pas éprouvée
   non plus. Ce dossier évalue la récupération par les métadonnées du système de fichiers.
