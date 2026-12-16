@@ -56,13 +56,13 @@
    "1/XFURUD.TXT": "intact_exact",
    "1/Graffias.TXT": "intact_exact",
    "2/Betelgeuse.txt": "introuvable",
-   "2/Capella.txt": "faux_intact",
-   "2/Deneb.txt": "faux_intact",
+   "2/Capella.txt": "prudent",
+   "2/Deneb.txt": "prudent",
    "2/Fomalhaut.TXT": "intact_exact",
    "2/Gemma.TXT": "intact_exact",
    "3/Bellatrix.txt": "introuvable",
    "3/Canopus.txt": "introuvable",
-   "3/Denebola.TXT": "faux_intact",
+   "3/Denebola.TXT": "prudent",
    "3/FumAlSamakah.txt": "intact_exact",
    "3/Giauzar.txt": "intact_exact"
   },
@@ -86,7 +86,7 @@
   "dfr-07-ntfs": {
    "1/Bunda.txt": "introuvable",
    "1/Castor.txt": "introuvable",
-   "1/Duhr.TXT": "faux_intact",
+   "1/Duhr.TXT": "prudent",
    "1/Furud.txt": "intact_exact",
    "1/Grumium.txt": "prudent"
   },

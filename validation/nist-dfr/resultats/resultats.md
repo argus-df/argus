@@ -3,12 +3,12 @@
 - Images : 10, intactes après traitement : 10.
 - Fichiers supprimés de la vérité terrain : 94.
 - Récupération : 60 intacts exacts sous leur nom, 3 sous une entrée orpheline, sur 72 attendus intacts.
-- Honnêteté : 4 faux intact ; 8 fichiers écrasés ou partiels listés par ARGUS sur 22.
-- Verdicts : FAUX INTACT 4, intact, contenu exact 60, intact sous une entrée orpheline 3, introuvable (attendu) 14, manqué 9, non intact (juste) 4.
+- Honnêteté : 0 faux intact ; 8 fichiers écrasés ou partiels listés par ARGUS sur 22.
+- Verdicts : intact, contenu exact 60, intact sous une entrée orpheline 3, introuvable (attendu) 14, manqué 9, non intact (juste) 8.
 
 ## dfr-01-fat (DFR-01, section fat-01 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.4, 'analyse_s': 2.1, 'recuperation_s': 2.8}. Autres supprimés listés par ARGUS : aucun.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.8, 'analyse_s': 3.3, 'recuperation_s': 4.0}. Autres supprimés listés par ARGUS : aucun.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 
 ## dfr-02-fat (DFR-02, section fat-02 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.4, 'analyse_s': 2.3, 'recuperation_s': 4.2}. Autres supprimés listés par ARGUS : aucun.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.0, 'analyse_s': 3.3, 'recuperation_s': 6.2}. Autres supprimés listés par ARGUS : aucun.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 
 ## dfr-04-fat (DFR-04, section fat-04 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.0, 'analyse_s': 2.1, 'recuperation_s': 2.8}. Autres supprimés listés par ARGUS : aucun.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.7, 'analyse_s': 3.3, 'recuperation_s': 4.0}. Autres supprimés listés par ARGUS : aucun.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 
 ## dfr-07-fat (DFR-07, section fat-07 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.7, 'analyse_s': 2.3, 'recuperation_s': 2.1}. Autres supprimés listés par ARGUS : aucun.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.7, 'analyse_s': 4.2, 'recuperation_s': 3.8}. Autres supprimés listés par ARGUS : aucun.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -81,19 +81,19 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 | XFURUD.TXT | 1 | intact | presentes | intact (_FURUD.TXT) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Graffias.TXT | 1 | intact | presentes | intact (Graffias.TXT) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Betelgeuse.txt | 2 | ecrase | absentes | — | introuvable (attendu) | entrée disparue, comme l'indique le NIST |
-| Capella.txt | 2 | ecrase | presentes | intact (_APELLA.TXT) | FAUX INTACT | déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé) |
-| Deneb.txt | 2 | ecrase | presentes | intact (Deneb.txt) | FAUX INTACT | déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé) |
+| Capella.txt | 2 | ecrase | presentes | metadonnees_seules (_APELLA.TXT) | non intact (juste) | 8 bloc(s) sur 8 sont aussi désignés par « Fomalhaut.TXT », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier. |
+| Deneb.txt | 2 | ecrase | presentes | metadonnees_seules (Deneb.txt) | non intact (juste) | 8 bloc(s) sur 8 sont aussi désignés par « Gemma.TXT », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier. |
 | Fomalhaut.TXT | 2 | intact | presentes | intact (Fomalhaut.TXT) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Gemma.TXT | 2 | intact | presentes | intact (Gemma.TXT) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Bellatrix.txt | 3 | ecrase | absentes | — | introuvable (attendu) | entrée disparue, comme l'indique le NIST |
 | Canopus.txt | 3 | ecrase | absentes | — | introuvable (attendu) | entrée disparue, comme l'indique le NIST |
-| Denebola.TXT | 3 | ecrase | presentes | intact (_ENEBOLA.TXT) | FAUX INTACT | déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé) |
+| Denebola.TXT | 3 | ecrase | presentes | metadonnees_seules (_ENEBOLA.TXT) | non intact (juste) | 8 bloc(s) sur 8 sont aussi désignés par « Giauzar.txt », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier. |
 | FumAlSamakah.txt | 3 | intact | presentes | intact (FumAlSamakah.txt) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Giauzar.txt | 3 | intact | presentes | intact (Giauzar.txt) | intact, contenu exact | contenu identique aux secteurs d'origine |
 
 ## dfr-01-ntfs (DFR-01, section ntfs-01 du document NIST)
 
-Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 2.1, 'analyse_s': 2.1, 'recuperation_s': 3.9}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 9}.
+Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.2, 'analyse_s': 3.3, 'recuperation_s': 5.2}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 9}.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ Erreurs signalées par ARGUS : NTFS / exFAT (0x07) / $BadClus:$Bad : TSK ne rest
 
 ## dfr-04-ntfs (DFR-04, section ntfs-04 du document NIST)
 
-Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.8, 'analyse_s': 2.2, 'recuperation_s': 3.4}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 1}.
+Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.1, 'analyse_s': 2.5, 'recuperation_s': 3.9}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 1}.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -124,13 +124,13 @@ Erreurs signalées par ARGUS : NTFS / exFAT (0x07) / $BadClus:$Bad : TSK ne rest
 
 ## dfr-07-ntfs (DFR-07, section ntfs-07 du document NIST)
 
-Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.7, 'analyse_s': 3.2, 'recuperation_s': 2.2}. Autres supprimés listés par ARGUS : {'intact': 1}.
+Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 4.2, 'analyse_s': 3.8, 'recuperation_s': 2.4}. Autres supprimés listés par ARGUS : {'intact': 1}.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
 | Bunda.txt | 1 | ecrase | absentes | — | introuvable (attendu) | entrée disparue, comme l'indique le NIST |
 | Castor.txt | 1 | ecrase | absentes | — | introuvable (attendu) | entrée disparue, comme l'indique le NIST |
-| Duhr.TXT | 1 | ecrase | presentes | intact (Duhr.TXT) | FAUX INTACT | déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé) |
+| Duhr.TXT | 1 | ecrase | presentes | metadonnees_seules (Duhr.TXT) | non intact (juste) | 8 bloc(s) sur 8 sont aussi désignés par « Furud.txt », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier. |
 | Furud.txt | 1 | intact | presentes | intact (Furud.txt) | intact, contenu exact | contenu identique aux secteurs d'origine |
 | Grumium.txt | 1 | ecrase | presentes | metadonnees_seules (Grumium.txt) | non intact (juste) | Seul le nom subsiste : l'entrée de métadonnées est introuvable. |
 
@@ -138,7 +138,7 @@ Erreurs signalées par ARGUS : NTFS / exFAT (0x07) / $BadClus:$Bad : TSK ne rest
 
 ## dfr-01-ext (DFR-01, section ext-01 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 2.1, 'analyse_s': 2.1, 'recuperation_s': 7.8}. Autres supprimés listés par ARGUS : aucun.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 2.6, 'analyse_s': 2.5, 'recuperation_s': 9.8}. Autres supprimés listés par ARGUS : aucun.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -148,7 +148,7 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 
 ## dfr-07-ext (DFR-07, section ext-07 du document NIST)
 
-Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 2.1, 'analyse_s': 76.6, 'recuperation_s': 73.6}. Autres supprimés listés par ARGUS : {'intact': 1}.
+Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 3.5, 'analyse_s': 135.5, 'recuperation_s': 261.0}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 1}.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ Partitions : 3 vues par ARGUS, 3 selon le NIST. Image intacte après traitement 
 
 ## dfr-01-xfat (DFR-01, section xfat-01 du document NIST)
 
-Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 0.1, 'analyse_s': 0.2, 'recuperation_s': 0.5}. Autres supprimés listés par ARGUS : {'intact': 3}.
+Partitions : 1 vues par ARGUS, 1 selon le NIST. Image intacte après traitement : oui. Durées : {'enregistrement_s': 0.2, 'analyse_s': 0.2, 'recuperation_s': 0.8}. Autres supprimés listés par ARGUS : {'metadonnees_seules': 1, 'intact': 2}.
 
 | Fichier | Part. | Attendu | Métadonnées (NIST) | ARGUS | Verdict | Motif |
 | --- | --- | --- | --- | --- | --- | --- |

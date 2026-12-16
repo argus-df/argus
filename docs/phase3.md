@@ -74,6 +74,7 @@ Les fichiers supprimés intacts se répartissent ainsi : 3 en confiance élevée
 - **Fichiers supprimés NTFS absents de la référence `icat`** : `fls` les liste sous la forme `-/r` et non `r/r`. Le script de référence est corrigé.
 - **Faux « partiel » sur l'image FAT16** : `_ECRET.DOC` n'a pas la signature OLE2 qu'annonce son extension. Une première règle en concluait à une réécriture. En réalité le fichier est intact et seulement mal nommé. Une extension trompeuse n'est donc plus qu'une **alerte**, qui force la confiance à « faible » sans changer l'état.
 - **Contrôle PNG arrêté au premier CRC faux** : la longueur de l'objet restait inconnue, et le carving le classait « fragment » au lieu d'« altéré ». Le contrôle va désormais jusqu'à `IEND`.
+- **Faux « intact » sur un fichier écrasé par un fichier lui-même supprimé** (validation NIST, [validation-recuperation.md](validation-recuperation.md)) : un fichier A est supprimé, un fichier B reprend ses blocs, puis B est supprimé à son tour. Aucun fichier alloué n'occupant plus ces blocs, A paraissait intact alors qu'ils contiennent les données de B. Les entrées supprimées sont désormais confrontées entre elles : les blocs communs reviennent à la plus récente (date d'activité la plus tardive), qui reste intacte en confiance « faible » sauf somme de contrôle concordante ; l'autre passe en « partiel » ou « métadonnées seules ». Si les dates ne tranchent pas, aucune des deux n'est déclarée intacte.
 
 ## Ce que les tests démontrent aussi
 

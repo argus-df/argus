@@ -24,12 +24,21 @@ Sur FAT et exFAT, la chaîne de clusters d'un fichier supprimé est effacée.
 The Sleuth Kit suppose alors des clusters consécutifs à partir du premier et
 saute ceux qui sont alloués : un contenu reconstitué sur des clusters non
 consécutifs est donc une hypothèse, classée « partiel ».
+
+Deux entrées supprimées peuvent désigner les mêmes blocs : un fichier A est
+supprimé, un fichier B reprend ses blocs, puis B est supprimé à son tour. Aucun
+fichier alloué n'occupe plus ces blocs, et A paraîtrait intact alors qu'ils
+contiennent les données de B. resolve_overlaps() confronte donc les entrées
+supprimées entre elles : les blocs communs reviennent à la plus récente (date
+d'activité la plus tardive), l'autre les perd. Si les dates ne tranchent pas,
+aucune des deux n'est déclarée intacte.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pytsk3
 
@@ -63,6 +72,7 @@ class DeletedState:
     real_type: str | None
     check_status: str | None
     check_detail: str | None
+    runs: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)  # (premier bloc, nombre), non conservé
 
 
 def is_candidate(node: tree.Node) -> bool:
@@ -119,7 +129,7 @@ def assess(node: tree.Node, amap: AllocationMap, ftype: int) -> DeletedState:
     reallocated = sum(amap.allocated_count(addr, length) for addr, length in runs)
     first_block = runs[0][0] if runs else None
     common = dict(resident=resident, blocks_described=described, blocks_reallocated=reallocated, first_block=first_block,
-                  check_status=None, check_detail=None)  # fmt: skip
+                  check_status=None, check_detail=None, runs=() if resident else tuple(runs))  # fmt: skip
     if not resident and reallocated == described:
         if ftype in FAT_FAMILY:
             reason = ("Le premier cluster du fichier est alloué aujourd'hui à un autre fichier : la chaîne de "
@@ -176,3 +186,102 @@ def assess(node: tree.Node, amap: AllocationMap, ftype: int) -> DeletedState:
     if alert:
         reason, confidence = f"{reason} {alert}", FAIBLE
     return DeletedState(INTACT, confidence=confidence, reason=reason, **common)
+
+
+# --- Entrées supprimées qui désignent les mêmes blocs -----------------------------------
+
+
+@dataclass(frozen=True)
+class Claim:
+    """Une entrée supprimée évaluée, avec ce qu'il faut pour la confronter aux autres."""
+
+    meta_addr: int  # deux noms d'une même entrée de métadonnées ne sont pas en conflit
+    label: str
+    last_activity_ns: int  # date la plus tardive parmi modification, changement, création ; 0 si inconnue
+    state: DeletedState
+
+
+def claim(node: tree.Node, state: DeletedState) -> Claim:
+    last = max(node.mtime_ns or 0, node.ctime_ns or 0, node.crtime_ns or 0)
+    return Claim(node.meta_addr, node.display_path, last, state)
+
+
+def _union(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Intervalles [début, fin[ fusionnés."""
+    out: list[list[int]] = []
+    for a, b in sorted(intervals):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def _size(intervals: list[tuple[int, int]]) -> int:
+    return sum(b - a for a, b in _union(intervals))
+
+
+def _names(labels: list[str]) -> str:
+    labels = sorted(set(labels))
+    shown = ", ".join(f"« {x} »" for x in labels[:3])
+    return shown + (f" et {len(labels) - 3} autre(s)" if len(labels) > 3 else "")
+
+
+def resolve_overlaps(claims: list[Claim]) -> list[DeletedState]:
+    """États corrigés, dans l'ordre de claims, après confrontation des blocs des entrées supprimées."""
+    active = [i for i, c in enumerate(claims) if c.state.runs and c.state.state in (INTACT, PARTIEL)]
+    intervals = sorted((a, a + n, i) for i in active for a, n in claims[i].state.runs)
+    # Chevauchements deux à deux, par balayage des intervalles triés.
+    overlaps: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    open_: list[tuple[int, int, int]] = []
+    for a, b, i in intervals:
+        open_ = [o for o in open_ if o[1] > a]
+        for oa, ob, j in open_:
+            if j != i and claims[j].meta_addr != claims[i].meta_addr:
+                common = (max(a, oa), min(b, ob))
+                overlaps.setdefault((min(i, j), max(i, j)), []).append(common)
+        open_.append((a, b, i))
+    if not overlaps:
+        return [c.state for c in claims]
+
+    taken: dict[int, list[tuple[int, int]]] = {}  # blocs repris par une entrée plus récente
+    taken_by: dict[int, list[str]] = {}
+    unsure: dict[int, list[str]] = {}  # conflits que les dates ne tranchent pas
+    newer_than: dict[int, list[str]] = {}  # entrées plus anciennes dont celle-ci a repris les blocs
+    for (i, j), common in overlaps.items():
+        ti, tj = claims[i].last_activity_ns, claims[j].last_activity_ns
+        if ti and tj and ti != tj:
+            new, old = (i, j) if ti > tj else (j, i)
+            taken.setdefault(old, []).extend(common)
+            taken_by.setdefault(old, []).append(claims[new].label)
+            newer_than.setdefault(new, []).append(claims[old].label)
+        else:
+            unsure.setdefault(i, []).append(claims[j].label)
+            unsure.setdefault(j, []).append(claims[i].label)
+
+    out = []
+    for k, c in enumerate(claims):
+        st = c.state
+        if k in taken:
+            lost = _size(taken[k])
+            described = sum(n for _, n in st.runs)
+            reason = (f"{lost} bloc(s) sur {described} sont aussi désignés par {_names(taken_by[k])}, supprimé(s) "
+                      "plus récemment : ils contiennent leurs données, pas celles de ce fichier.")  # fmt: skip
+            if lost + st.blocks_reallocated >= described:
+                st = dataclasses.replace(st, state=METADONNEES, confidence=None, reason=reason, restored_size=0, sha256=None,
+                                         real_type=None, check_status=None, check_detail=None)  # fmt: skip
+            else:
+                prefix = st.reason if st.state == PARTIEL else "Contenu non intact."
+                st = dataclasses.replace(st, state=PARTIEL, confidence=None, reason=f"{prefix} {reason}")
+        if k in unsure and st.state != METADONNEES:
+            reason = (f"Blocs également désignés par {_names(unsure[k])}, supprimé(s) aussi ; les dates ne "
+                      "permettent pas de dire à qui appartient le contenu.")  # fmt: skip
+            prefix = st.reason if st.state == PARTIEL else "Contenu non intact."
+            st = dataclasses.replace(st, state=PARTIEL, confidence=None, reason=f"{prefix} {reason}")
+        if k in newer_than and st.state == INTACT:
+            confidence = st.confidence if st.confidence == ELEVEE else FAIBLE
+            reason = (f"{st.reason} Ses blocs avaient appartenu à {_names(newer_than[k])}, supprimé(s) avant son "
+                      "écriture : le contenu lui est attribué d'après les dates.")  # fmt: skip
+            st = dataclasses.replace(st, confidence=confidence, reason=reason)
+        out.append(st)
+    return out

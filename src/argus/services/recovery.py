@@ -128,7 +128,7 @@ def _recover_fs(
 
     # 1. Fichiers supprimés. L'index a été construit dans l'ordre du parcours : on le rejoue.
     ftype = int(fs.info.ftype)
-    states: list[DeletedFileState] = []
+    assessed: list[tuple[FileRecord, recovery.Claim]] = []
     nodes = tree.walk(fs)
     for rec, node in zip(records, nodes, strict=False):
         if node.fls_line() != rec.fls_line:
@@ -138,15 +138,18 @@ def _recover_fs(
             )
         if not recovery.is_candidate(node):
             continue
-        st = recovery.assess(node, amap, ftype)
-        states.append(
-            DeletedFileState(
-                recovery_id=run.id, file_id=rec.id, state=st.state, confidence=st.confidence, method=recovery.METHOD,
-                reason=st.reason, resident=st.resident, blocks_described=st.blocks_described,
-                blocks_reallocated=st.blocks_reallocated, first_block=st.first_block, restored_size=st.restored_size,
-                sha256=st.sha256, real_type=st.real_type, check_status=st.check_status, check_detail=st.check_detail,
-            )  # fmt: skip
-        )
+        assessed.append((rec, recovery.claim(node, recovery.assess(node, amap, ftype))))
+    # Entrées supprimées qui désignent les mêmes blocs : seule la plus récente peut être intacte.
+    resolved = recovery.resolve_overlaps([c for _, c in assessed])
+    states: list[DeletedFileState] = [
+        DeletedFileState(
+            recovery_id=run.id, file_id=rec.id, state=st.state, confidence=st.confidence, method=recovery.METHOD,
+            reason=st.reason, resident=st.resident, blocks_described=st.blocks_described,
+            blocks_reallocated=st.blocks_reallocated, first_block=st.first_block, restored_size=st.restored_size,
+            sha256=st.sha256, real_type=st.real_type, check_status=st.check_status, check_detail=st.check_detail,
+        )  # fmt: skip
+        for (rec, _), st in zip(assessed, resolved, strict=True)
+    ]
     db.add_all(states)
     db.flush()
     summary["supprimes"] = dict(sorted(Counter(s.state for s in states).items()))

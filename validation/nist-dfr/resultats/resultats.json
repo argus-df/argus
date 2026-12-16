@@ -6,8 +6,7 @@
    "intact_exact": 60,
    "manque": 9,
    "introuvable": 14,
-   "faux_intact": 4,
-   "prudent": 4,
+   "prudent": 8,
    "intact_orphelin": 3
   },
   "recuperation": {
@@ -20,7 +19,7 @@
   "honnetete": {
    "ecrases_ou_partiels": 22,
    "listes_par_argus": 8,
-   "faux_intacts": 4
+   "faux_intacts": 0
   },
   "images_intactes": 10
  },
@@ -55,9 +54,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 3.4,
-     "analyse_s": 2.1,
-     "recuperation_s": 2.8
+     "enregistrement_s": 3.8,
+     "analyse_s": 3.3,
+     "recuperation_s": 4.0
     }
    },
    "partitions_nist": 3,
@@ -153,9 +152,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 3.4,
-     "analyse_s": 2.3,
-     "recuperation_s": 4.2
+     "enregistrement_s": 4.0,
+     "analyse_s": 3.3,
+     "recuperation_s": 6.2
     }
    },
    "partitions_nist": 3,
@@ -251,9 +250,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 4.0,
-     "analyse_s": 2.1,
-     "recuperation_s": 2.8
+     "enregistrement_s": 4.7,
+     "analyse_s": 3.3,
+     "recuperation_s": 4.0
     }
    },
    "partitions_nist": 3,
@@ -976,9 +975,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 3.7,
-     "analyse_s": 2.3,
-     "recuperation_s": 2.1
+     "enregistrement_s": 4.7,
+     "analyse_s": 4.2,
+     "recuperation_s": 3.8
     }
    },
    "partitions_nist": 3,
@@ -1106,16 +1105,16 @@
      "metadonnees_nist": "presentes",
      "argus_nom": "_APELLA.TXT",
      "argus_chemin": "_APELLA.TXT",
-     "argus_etat": "intact",
-     "argus_confiance": "faible",
-     "argus_taille_relue": 4096,
-     "argus_sha256": "22b28a28d9aa81c8f944c34aac00200d1d35cea26b2ff5e29c48d5a6ceae5e9a",
+     "argus_etat": "metadonnees_seules",
+     "argus_confiance": null,
+     "argus_taille_relue": 0,
+     "argus_sha256": null,
      "sha256_secteurs_nist": "22b28a28d9aa81c8f944c34aac00200d1d35cea26b2ff5e29c48d5a6ceae5e9a",
      "fragments_reordonnes": false,
      "appariement": "par nom",
      "candidats": 1,
-     "verdict": "faux_intact",
-     "motif": "déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé)"
+     "verdict": "prudent",
+     "motif": "8 bloc(s) sur 8 sont aussi désignés par « Fomalhaut.TXT », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier."
     },
     {
      "nom": "Deneb.txt",
@@ -1125,16 +1124,16 @@
      "metadonnees_nist": "presentes",
      "argus_nom": "Deneb.txt",
      "argus_chemin": "Deneb.txt",
-     "argus_etat": "intact",
-     "argus_confiance": "faible",
-     "argus_taille_relue": 4096,
-     "argus_sha256": "e12aaaf6bd042cc55f8e9179abbf28ae19a518c2a6171b03a782104a1d79d5da",
+     "argus_etat": "metadonnees_seules",
+     "argus_confiance": null,
+     "argus_taille_relue": 0,
+     "argus_sha256": null,
      "sha256_secteurs_nist": "e12aaaf6bd042cc55f8e9179abbf28ae19a518c2a6171b03a782104a1d79d5da",
      "fragments_reordonnes": false,
      "appariement": "par nom",
      "candidats": 1,
-     "verdict": "faux_intact",
-     "motif": "déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé)"
+     "verdict": "prudent",
+     "motif": "8 bloc(s) sur 8 sont aussi désignés par « Gemma.TXT », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier."
     },
     {
      "nom": "Fomalhaut.TXT",
@@ -1220,16 +1219,16 @@
      "metadonnees_nist": "presentes",
      "argus_nom": "_ENEBOLA.TXT",
      "argus_chemin": "_ENEBOLA.TXT",
-     "argus_etat": "intact",
-     "argus_confiance": "faible",
-     "argus_taille_relue": 4096,
-     "argus_sha256": "d54cb3340772a601f25e673aa16858367ddacdeea1f5b1f7ca96c49d0675e84f",
+     "argus_etat": "metadonnees_seules",
+     "argus_confiance": null,
+     "argus_taille_relue": 0,
+     "argus_sha256": null,
      "sha256_secteurs_nist": "d54cb3340772a601f25e673aa16858367ddacdeea1f5b1f7ca96c49d0675e84f",
      "fragments_reordonnes": false,
      "appariement": "par nom",
      "candidats": 1,
-     "verdict": "faux_intact",
-     "motif": "déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé)"
+     "verdict": "prudent",
+     "motif": "8 bloc(s) sur 8 sont aussi désignés par « Giauzar.txt », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier."
     },
     {
      "nom": "FumAlSamakah.txt",
@@ -1294,9 +1293,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 2.1,
-     "analyse_s": 2.1,
-     "recuperation_s": 3.9
+     "enregistrement_s": 3.2,
+     "analyse_s": 3.3,
+     "recuperation_s": 5.2
     }
    },
    "partitions_nist": 1,
@@ -1348,9 +1347,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 3.8,
-     "analyse_s": 2.2,
-     "recuperation_s": 3.4
+     "enregistrement_s": 4.1,
+     "analyse_s": 2.5,
+     "recuperation_s": 3.9
     }
    },
    "partitions_nist": 1,
@@ -1611,9 +1610,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 3.7,
-     "analyse_s": 3.2,
-     "recuperation_s": 2.2
+     "enregistrement_s": 4.2,
+     "analyse_s": 3.8,
+     "recuperation_s": 2.4
     }
    },
    "partitions_nist": 1,
@@ -1665,16 +1664,16 @@
      "metadonnees_nist": "presentes",
      "argus_nom": "Duhr.TXT",
      "argus_chemin": "Duhr.TXT",
-     "argus_etat": "intact",
-     "argus_confiance": "faible",
-     "argus_taille_relue": 4096,
-     "argus_sha256": "b34e6d256e81d4d74a0d7859d210bca0f2f49d0fb533fef1e047afb18994fa38",
+     "argus_etat": "metadonnees_seules",
+     "argus_confiance": null,
+     "argus_taille_relue": 0,
+     "argus_sha256": null,
      "sha256_secteurs_nist": "b34e6d256e81d4d74a0d7859d210bca0f2f49d0fb533fef1e047afb18994fa38",
      "fragments_reordonnes": false,
      "appariement": "par nom",
      "candidats": 1,
-     "verdict": "faux_intact",
-     "motif": "déclaré intact, le NIST le dit ecrase (0/8 secteurs) ; le contenu relu est celui qui occupe aujourd'hui ses secteurs (données du fichier qui l'a écrasé)"
+     "verdict": "prudent",
+     "motif": "8 bloc(s) sur 8 sont aussi désignés par « Furud.txt », supprimé(s) plus récemment : ils contiennent leurs données, pas celles de ce fichier."
     },
     {
      "nom": "Furud.txt",
@@ -1749,9 +1748,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 2.1,
-     "analyse_s": 2.1,
-     "recuperation_s": 7.8
+     "enregistrement_s": 2.6,
+     "analyse_s": 2.5,
+     "recuperation_s": 9.8
     }
    },
    "partitions_nist": 3,
@@ -1847,9 +1846,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 2.1,
-     "analyse_s": 76.6,
-     "recuperation_s": 73.6
+     "enregistrement_s": 3.5,
+     "analyse_s": 135.5,
+     "recuperation_s": 261.0
     }
    },
    "partitions_nist": 3,
@@ -2142,7 +2141,7 @@
     }
    ],
    "autres_supprimes_argus": {
-    "intact": 1
+    "metadonnees_seules": 1
    }
   },
   {
@@ -2165,9 +2164,9 @@
      }
     ],
     "durees": {
-     "enregistrement_s": 0.1,
+     "enregistrement_s": 0.2,
      "analyse_s": 0.2,
-     "recuperation_s": 0.5
+     "recuperation_s": 0.8
     }
    },
    "partitions_nist": 1,
@@ -2194,7 +2193,8 @@
     }
    ],
    "autres_supprimes_argus": {
-    "intact": 3
+    "metadonnees_seules": 1,
+    "intact": 2
    }
   }
  ]

@@ -9,8 +9,9 @@ le détail fichier par fichier est dans
 
 **Résultat en une ligne.** Sur 72 fichiers supprimés que le NIST décrit comme intacts, ARGUS en
 restitue 60 sous leur nom avec un contenu identique octet pour octet aux secteurs d'origine, et 3
-autres sous une entrée orpheline. Mais **4 fichiers écrasés sont déclarés intacts** : le critère
-d'honnêteté n'est pas tenu dans un cas précis, décrit en section 4. Aucune image n'a été modifiée.
+autres sous une entrée orpheline. Aucun fichier écrasé n'est déclaré intact. La première
+exécution en avait trouvé 4 ; ce défaut d'ARGUS est corrigé (section 4). Aucune image n'a été
+modifiée.
 
 ## 1. Jeu de test et provenance
 
@@ -81,29 +82,30 @@ remettre les fragments dans l'ordre.
 
 ## 4. Résultats
 
-| Image | Supprimés | Contenu exact | Orphelin | Manqué | Non intact (juste) | Introuvable (attendu) | Faux intact | Durée totale |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| dfr-01-fat | 3 | 3 | | | | | | 15 s |
-| dfr-02-fat | 3 | | | 3 | | | | 15 s |
-| dfr-04-fat | 36 | 36 | | | | | | 14 s |
-| dfr-07-fat | 15 | 6 | | | | 6 | **3** | 13 s |
-| dfr-01-ntfs | 1 | 1 | | | | | | 13 s |
-| dfr-04-ntfs | 12 | 12 | | | | | | 14 s |
-| dfr-07-ntfs | 5 | 1 | | | 1 | 2 | **1** | 14 s |
-| dfr-01-ext | 3 | | 1 | 2 | | | | 17 s |
-| dfr-07-ext | 15 | | 2 | 4 | 3 | 6 | | 157 s |
-| dfr-01-xfat | 1 | 1 | | | | | | 2 s |
-| **Total** | **94** | **60** | **3** | **9** | **4** | **14** | **4** | |
+| Image | Supprimés | Contenu exact | Orphelin | Manqué | Non intact (juste) | Introuvable (attendu) | Faux intact |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| dfr-01-fat | 3 | 3 | | | | | |
+| dfr-02-fat | 3 | | | 3 | | | |
+| dfr-04-fat | 36 | 36 | | | | | |
+| dfr-07-fat | 15 | 6 | | | 3 | 6 | 0 (3 avant correction) |
+| dfr-01-ntfs | 1 | 1 | | | | | |
+| dfr-04-ntfs | 12 | 12 | | | | | |
+| dfr-07-ntfs | 5 | 1 | | | 2 | 2 | 0 (1 avant correction) |
+| dfr-01-ext | 3 | | 1 | 2 | | | |
+| dfr-07-ext | 15 | | 2 | 4 | 3 | 6 | |
+| dfr-01-xfat | 1 | 1 | | | | | |
+| **Total** | **94** | **60** | **3** | **9** | **8** | **14** | **0** |
 
-Les durées couvrent la décompression, les trois étapes ARGUS et les deux calculs d'empreinte.
-Pour dfr-07-ext, l'analyse (77 s) et la récupération (74 s) dominent.
+Chaque image demande environ 15 s (décompression, trois étapes ARGUS, deux calculs d'empreinte),
+sauf dfr-07-ext : de 1 à 3 minutes selon la machine, surtout pour l'analyse et la récupération de
+ses trois partitions ext. La correction de la section 4 ne change pas la durée de récupération
+mesurée (74 s avant, 76 s après, sur dfr-07-ext).
 
 - **Récupération.** 60 des 72 fichiers attendus intacts sont restitués exactement sous leur nom
   (83 %), et 63 si l'on compte les entrées orphelines (88 %).
 - **Intégrité.** Les 10 images ont la même empreinte avant et après traitement.
 - **Honnêteté.** Sur les 22 fichiers écrasés ou partiels, 14 n'ont plus d'entrée, ce que le NIST
-  annonce, et ARGUS ne les invente pas. ARGUS liste les 8 autres : il en dit 4 non intacts, à
-  raison, et **en déclare 4 intacts à tort**.
+  annonce, et ARGUS ne les invente pas. ARGUS liste les 8 autres et les dit tous non intacts.
 
 ### Réussites
 
@@ -114,7 +116,7 @@ Pour dfr-07-ext, l'analyse (77 s) et la récupération (74 s) dominent.
 - **Fichiers survivants dans les cas d'écrasement** (DFR-07, FAT et NTFS) : restitués exactement,
   y compris le fichier fragmenté Furud.txt sur NTFS.
 
-### Échec : 4 faux intacts (dfr-07-fat, dfr-07-ntfs)
+### Échec trouvé, puis corrigé : 4 faux intacts (dfr-07-fat, dfr-07-ntfs)
 
 Fichiers concernés : Capella.txt, Deneb.txt, Denebola.TXT (FAT) et Duhr.TXT (NTFS).
 
@@ -124,10 +126,28 @@ aucune réallocation, relit les clusters et déclare A intact. Le contenu relu e
 Vérification faite sur l'image : aux secteurs 17073, 17081, 90266 et 1010368 se trouvent les blocs
 de Fomalhaut.TXT, Gemma.TXT, Giauzar.txt et Furud.txt.
 
-ARGUS dispose pourtant de l'indice : deux entrées supprimées qu'il liste revendiquent les mêmes
-clusters. Une correction possible, **non appliquée** dans ce dossier : quand deux entrées supprimées
-se recouvrent, ne déclarer intacte au plus que la plus récente (d'après les horodatages) et
-rétrograder l'autre en « partiel » en citant le conflit.
+ARGUS disposait pourtant de l'indice : deux entrées supprimées qu'il liste revendiquent les mêmes
+clusters. **Correction** (`resolve_overlaps` dans `src/argus/forensics/recovery.py`, tests dans
+`tests/test_recovery_overlaps.py`) : les entrées supprimées sont confrontées entre elles.
+
+- **Qui est en conflit.** Deux entrées dont les blocs se recouvrent, à condition qu'elles ne soient
+  pas deux noms d'une même entrée de métadonnées.
+- **À qui vont les blocs communs.** À la plus récente, celle dont la date d'activité (modification,
+  changement ou création) est la plus tardive.
+- **Ce que devient la plus ancienne.** Elle passe en « métadonnées seules » si elle perd tous ses
+  blocs, sinon en « partiel ». Son motif nomme le fichier qui a repris ses blocs.
+- **Ce que devient la plus récente.** Elle reste intacte, en confiance « faible » sauf somme de
+  contrôle concordante, et son motif mentionne le conflit.
+- **Dates égales ou absentes.** Aucune des deux n'est déclarée intacte.
+
+Après correction, les 4 fichiers sont classés « métadonnées seules » avec le motif « 8 bloc(s) sur 8
+sont aussi désignés par « Fomalhaut.TXT », supprimé(s) plus récemment… ». Les 4 fichiers qui les
+ont écrasés restent intacts, avec un contenu exact. Aucun autre des 94 verdicts ne change.
+
+Cette règle a une limite : elle se fie aux dates. Un horodatage falsifié ou une horloge fausse
+pourraient attribuer les blocs au mauvais fichier. Elle ne voit pas non plus un écrasement dont
+l'entrée a complètement disparu. Ce dernier cas reste couvert par la confiance « faible » des
+fichiers sans structure contrôlable.
 
 ### Écarts : 9 fichiers manqués
 
@@ -168,9 +188,11 @@ système `$BadClus:$Bad` (un fichier creux de la taille du volume), sans conséq
   constaté avec ses outils de 2012.
 - **Appariement.** Quatre fichiers sont appariés par contenu et non par nom ; un appariement par
   contenu ne peut pas révéler un faux intact sur ces quatre-là.
-- **Plateformes.** Exécution locale sur Windows 11, puis en CI sur Ubuntu et Windows (run GitHub
-  Actions 49863583358, commit dd57379) : les 94 verdicts sont identiques sur les trois. Seules les
-  durées diffèrent (dfr-07-ext : 72 s sur Ubuntu, 197 s sur Windows).
+- **Plateformes.** Avant correction, les 94 verdicts étaient identiques en local (Windows 11) et
+  en CI sur Ubuntu et Windows (run GitHub Actions 49863583358, commit dd57379). Seules les durées
+  différaient (dfr-07-ext : 72 s sur Ubuntu, 197 s sur Windows). Après correction, les résultats
+  ci-dessus viennent de l'exécution locale ; la CI les rejoue à chaque commit et échoue si un seul
+  verdict diffère.
 - **Fonctions non couvertes.** Le carving tourne pendant la récupération mais n'est pas évalué ici :
   les fichiers du jeu DFR sont du texte, sans signature. La corbeille Windows n'est pas éprouvée
   non plus. Ce dossier évalue la récupération par les métadonnées du système de fichiers.
@@ -187,6 +209,6 @@ supprimée dès qu'elle est traitée.
 
 Le job compare chaque verdict à
 [validation/nist-dfr/resultats-reference.json](../validation/nist-dfr/resultats-reference.json),
-c'est-à-dire aux résultats de ce dossier, **faux intacts compris**. Toute différence fait échouer le
+c'est-à-dire aux résultats de ce dossier, manqués compris. Toute différence fait échouer le
 job, qu'il s'agisse d'une régression ou d'une amélioration, de sorte que la référence et ce dossier
 ne soient mis à jour que sciemment. Une image modifiée le fait toujours échouer.
