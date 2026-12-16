@@ -1,0 +1,119 @@
+{
+ "note": "Verdicts observés et documentés dans docs/validation-recuperation.md. Toute différence fait échouer la CI.",
+ "verdicts": {
+  "dfr-01-fat": {
+   "1/XBEID.TXT": "intact_exact",
+   "2/Betelgeuse.txt": "intact_exact",
+   "3/Bellatrix.txt": "intact_exact"
+  },
+  "dfr-02-fat": {
+   "1/XBEID.TXT": "manque",
+   "2/Betelgeuse.txt": "manque",
+   "3/Bellatrix.txt": "manque"
+  },
+  "dfr-04-fat": {
+   "1/नान.txt1": "intact_exact",
+   "1/پکوڑا.txt1": "intact_exact",
+   "1/서울.txt1": "intact_exact",
+   "1/گردو.txt1": "intact_exact",
+   "1/חומוס.txt1": "intact_exact",
+   "1/ينطاج.txt1": "intact_exact",
+   "1/чай.txt1": "intact_exact",
+   "1/ミツビシ.txt1": "intact_exact",
+   "1/みつびし.txt1": "intact_exact",
+   "1/Gefäß.txt1": "intact_exact",
+   "1/北京.txt1": "intact_exact",
+   "1/東京.txt1": "intact_exact",
+   "2/नान.txt2": "intact_exact",
+   "2/پکوڑا.txt2": "intact_exact",
+   "2/서울.txt2": "intact_exact",
+   "2/گردو.txt2": "intact_exact",
+   "2/חומוס.txt2": "intact_exact",
+   "2/ينطاج.txt2": "intact_exact",
+   "2/чай.txt2": "intact_exact",
+   "2/ミツビシ.txt2": "intact_exact",
+   "2/みつびし.txt2": "intact_exact",
+   "2/Gefäß.txt2": "intact_exact",
+   "2/北京.txt2": "intact_exact",
+   "2/東京.txt2": "intact_exact",
+   "3/नान.txt3": "intact_exact",
+   "3/پکوڑا.txt3": "intact_exact",
+   "3/서울.txt3": "intact_exact",
+   "3/گردو.txt3": "intact_exact",
+   "3/חומוס.txt3": "intact_exact",
+   "3/ينطاج.txt3": "intact_exact",
+   "3/чай.txt3": "intact_exact",
+   "3/ミツビシ.txt3": "intact_exact",
+   "3/みつびし.txt3": "intact_exact",
+   "3/Gefäß.txt3": "intact_exact",
+   "3/北京.txt3": "intact_exact",
+   "3/東京.txt3": "intact_exact"
+  },
+  "dfr-07-fat": {
+   "1/XBEID.TXT": "introuvable",
+   "1/XCAPH.TXT": "introuvable",
+   "1/XDUBHE.TXT": "introuvable",
+   "1/XFURUD.TXT": "intact_exact",
+   "1/Graffias.TXT": "intact_exact",
+   "2/Betelgeuse.txt": "introuvable",
+   "2/Capella.txt": "faux_intact",
+   "2/Deneb.txt": "faux_intact",
+   "2/Fomalhaut.TXT": "intact_exact",
+   "2/Gemma.TXT": "intact_exact",
+   "3/Bellatrix.txt": "introuvable",
+   "3/Canopus.txt": "introuvable",
+   "3/Denebola.TXT": "faux_intact",
+   "3/FumAlSamakah.txt": "intact_exact",
+   "3/Giauzar.txt": "intact_exact"
+  },
+  "dfr-01-ntfs": {
+   "1/Bunda.txt": "intact_exact"
+  },
+  "dfr-04-ntfs": {
+   "1/नान.txt": "intact_exact",
+   "1/پکوڑا.txt": "intact_exact",
+   "1/서울.txt": "intact_exact",
+   "1/گردو.txt": "intact_exact",
+   "1/חומוס.txt": "intact_exact",
+   "1/ينطاج.txt": "intact_exact",
+   "1/чай.txt": "intact_exact",
+   "1/ミツビシ.txt": "intact_exact",
+   "1/みつびし.txt": "intact_exact",
+   "1/Gefäß.txt": "intact_exact",
+   "1/北京.txt": "intact_exact",
+   "1/東京.txt": "intact_exact"
+  },
+  "dfr-07-ntfs": {
+   "1/Bunda.txt": "introuvable",
+   "1/Castor.txt": "introuvable",
+   "1/Duhr.TXT": "faux_intact",
+   "1/Furud.txt": "intact_exact",
+   "1/Grumium.txt": "prudent"
+  },
+  "dfr-01-ext": {
+   "1/Bellatrix.txt": "intact_orphelin",
+   "2/Bunda.txt": "manque",
+   "3/Botein.txt": "manque"
+  },
+  "dfr-07-ext": {
+   "1/Bellatrix.txt": "introuvable",
+   "1/Canopus.txt": "introuvable",
+   "1/Denebola.TXT": "prudent",
+   "1/FumAlSamakah.txt": "intact_orphelin",
+   "1/Giauzar.txt": "intact_orphelin",
+   "2/Bunda.txt": "introuvable",
+   "2/Castor.txt": "introuvable",
+   "2/Duhr.TXT": "prudent",
+   "2/Furud.txt": "manque",
+   "2/Grumium.txt": "manque",
+   "3/Botein.txt": "introuvable",
+   "3/Chort.txt": "introuvable",
+   "3/Diadem.TXT": "prudent",
+   "3/fornax.txt": "manque",
+   "3/Gomeisa.txt": "manque"
+  },
+  "dfr-01-xfat": {
+   "1/Betelgeuse.txt": "intact_exact"
+  }
+ }
+}

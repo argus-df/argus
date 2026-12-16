@@ -1,0 +1,111 @@
+{
+ "source": "NIST CFReDS, Deleted File Recovery test images",
+ "page": "https://cfreds-archive.nist.gov/dfr-test-images.html",
+ "releve_le": "2026-12-16",
+ "provenance": [
+  "Téléchargées en HTTPS depuis cfreds-archive.nist.gov, le site d'archives CFReDS du NIST.",
+  "Le NIST ne publie pas d'empreinte pour ces images : les SHA-256 ci-dessous sont celles relevées au premier téléchargement. Elles figent les images : tout changement ultérieur est détecté."
+ ],
+ "images": [
+  {
+   "nom": "dfr-01-fat",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-01-fat.dd.bz2",
+   "bz2_octets": 2227554,
+   "bz2_sha256": "4a9df428d55e5c6836f998882e36f77b595bd5bcbed077cb4cbbd25c593bce46",
+   "image_octets": 1073742336,
+   "image_sha256": "5d5bf8fb15a1df463fb0b9c0a958c05ece30941af40545f895131ff0daf32fab",
+   "image_md5": "17290b62146aabe5c0e94d1eda39e31c",
+   "last_modified": "Fri, 02 Jan 2026 14:41:50 GMT"
+  },
+  {
+   "nom": "dfr-02-fat",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-02-fat.dd.bz2",
+   "bz2_octets": 2227792,
+   "bz2_sha256": "460832716f0dc1d2817f7d2cd46a46f5f4418da6556287daa53e4d9a932dcc0a",
+   "image_octets": 1073742336,
+   "image_sha256": "ec86439d835444113cb744add3baee101394494883d5e79ff87bd64eb0189d54",
+   "image_md5": "b4797f636f8b450c3f897576467252f4",
+   "last_modified": "Fri, 02 Jan 2026 14:41:50 GMT"
+  },
+  {
+   "nom": "dfr-04-fat",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-04-fat.dd.bz2",
+   "bz2_octets": 2243107,
+   "bz2_sha256": "362c3ebe6cbce32d23cc4d9dfdd92b9c342123b1e1a28544246f6baab8ee6e34",
+   "image_octets": 1073742336,
+   "image_sha256": "e92f32cddea990a7a4d3ca1e6224f9aab76529aee1892a42022f9c725b80aff1",
+   "image_md5": "783ccd8b5249334b0f5f9d674f49ac9f",
+   "last_modified": "Fri, 02 Jan 2026 14:41:51 GMT"
+  },
+  {
+   "nom": "dfr-07-fat",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-07-fat.dd.bz2",
+   "bz2_octets": 2421287,
+   "bz2_sha256": "a101b1dd8b649c76d5dbceeaade9e2c6c623553c4af0eb2bba8d14915bc02f65",
+   "image_octets": 1073742336,
+   "image_sha256": "29a95ed06e5114106a6e3336fdf25361799157d8613cdac3b318bff2ac89b9fb",
+   "image_md5": "cdf0f89d385108b77e43b7781d7c855a",
+   "last_modified": "Fri, 02 Jan 2026 14:41:51 GMT"
+  },
+  {
+   "nom": "dfr-01-ntfs",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-01-ntfs.dd.bz2",
+   "bz2_octets": 2257102,
+   "bz2_sha256": "9625d8946bc7712953d0ca7e73e4eaeff26381006951d3f7603d1797b50d19e0",
+   "image_octets": 1073742336,
+   "image_sha256": "c863ccad01804b840a6dfa623a94996ca876e15ded41c6c0d8ae148620eb6493",
+   "image_md5": "f39f61c49713476a20bfdbee84c87506",
+   "last_modified": "Fri, 02 Jan 2026 14:41:50 GMT"
+  },
+  {
+   "nom": "dfr-04-ntfs",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-04-ntfs.dd.bz2",
+   "bz2_octets": 2274867,
+   "bz2_sha256": "ea057626bfbd419f52b743763ad52c82c4b16bfaecc53b12dc9f0219cedae931",
+   "image_octets": 1073742336,
+   "image_sha256": "a590613b3e54e2963e9d95e95c201e4c8d4bcffd19281c4d8c64388f1ab2d8e1",
+   "image_md5": "a60705609f9a09ee93ac6b56ba9a23a0",
+   "last_modified": "Fri, 02 Jan 2026 14:41:51 GMT"
+  },
+  {
+   "nom": "dfr-07-ntfs",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-07-ntfs.dd.bz2",
+   "bz2_octets": 2239500,
+   "bz2_sha256": "45ffe6dd4030d05dacb70e0147c4e73cf3a7e94bd6cf532e4f3c2ce6dcb86360",
+   "image_octets": 1073742336,
+   "image_sha256": "d60f4a436239e13a83df8587cbcfef4be316005b822c6bc894ce15a464d9208e",
+   "image_md5": "2d717634adb074169d09eab660c4869f",
+   "last_modified": "Fri, 02 Jan 2026 14:41:51 GMT"
+  },
+  {
+   "nom": "dfr-01-ext",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-01-ext.dd.bz2",
+   "bz2_octets": 2277386,
+   "bz2_sha256": "1f98fc96dfc8fe8ae53f51be391f47fcb08065d9f94aafbaa9d6d479382b0cea",
+   "image_octets": 1073742336,
+   "image_sha256": "855e7dfdc3a807beae3dadd519243f1c047d9a7bd2c08a4e70e7a8eda8f75901",
+   "image_md5": "f9bb49d95356a57768e1f5911768f772",
+   "last_modified": "Fri, 02 Jan 2026 14:41:50 GMT"
+  },
+  {
+   "nom": "dfr-07-ext",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-07-ext.dd.bz2",
+   "bz2_octets": 2840299,
+   "bz2_sha256": "5926c64afd6fed3178bcabbed77f3b88fd862e3999f5fe1da5f0124a21ea80fe",
+   "image_octets": 1073742336,
+   "image_sha256": "318324ae0a85c97cb5e88ecf33c166aded8be3a6bb7290e5e5ec0a4d921c8be0",
+   "image_md5": "cfa9f19a62d2c8b6fa606c68bca8fa95",
+   "last_modified": "Fri, 02 Jan 2026 14:41:51 GMT"
+  },
+  {
+   "nom": "dfr-01-xfat",
+   "url": "https://cfreds-archive.nist.gov/dfr-images/dfr-01-xfat.dd.bz2",
+   "bz2_octets": 139919,
+   "bz2_sha256": "4ce2864c1ab4353fb26fc3bd7d5a2ec8fb90cfccaa14e26aef646305efb1ddc5",
+   "image_octets": 65536000,
+   "image_sha256": "bb3755982959e189d7cfc7a4819553406e5c64e67a11d6b875ea1d4f23fa745b",
+   "image_md5": "b99e777516461f1e0e33079d48bb70c2",
+   "last_modified": "Fri, 02 Jan 2026 14:41:50 GMT"
+  }
+ ]
+}

@@ -126,3 +126,31 @@ jobs:
           name: ${{ steps.archive.outputs.name }}
           path: ${{ steps.archive.outputs.files }}
           if-no-files-found: error
+
+  nist-validation:
+    # Job séparé, en parallèle des tests : la suite classique n'est pas ralentie.
+    name: Validation NIST CFReDS, récupération (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Archives NIST (en cache, empreintes figées dans validation/nist-dfr/images.json)
+        uses: actions/cache@v4
+        with:
+          path: nist-images
+          key: nist-dfr-${{ hashFiles('validation/nist-dfr/images.json') }}
+      - run: uv sync
+      - name: Validation sur les 10 images NIST DFR
+        run: uv run python scripts/validate_nist_dfr.py --images nist-images --telecharger --sortie resultats-nist --reference validation/nist-dfr/resultats-reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-nist-${{ matrix.os }}
+          path: resultats-nist/
+          if-no-files-found: warn

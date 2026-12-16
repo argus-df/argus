@@ -35,3 +35,4 @@ indiquée.
 - Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
 - Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).
 - Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR : [docs/distribution.md](docs/distribution.md).
+- Validation de la récupération sur 10 images NIST CFReDS (réussites, 4 faux intacts, écarts, limites) : [docs/validation-recuperation.md](docs/validation-recuperation.md).

@@ -1,0 +1,2164 @@
+{
+ "source": "https://cfreds-archive.nist.gov/dfr-images/setup-july-10-2012.pdf",
+ "source_sha256": "86b5a888e60f1127ac77e57929dd64bd4346af882f904ddd45ba7d90afbc803e",
+ "secteur": 512,
+ "notes": [
+  "Secteurs absolus de l'image (512 octets), relevés dans le document du NIST.",
+  "attendu : intact si tous les secteurs d'origine sont encore là, ecrase si aucun, partiel sinon.",
+  "metadonnees : « absentes » quand le NIST indique que l'entrée a disparu (réutilisée)."
+ ],
+ "images": [
+  {
+   "image": "dfr-01-fat",
+   "section_nist": "fat-01",
+   "cas": "DFR-01",
+   "pages_pdf": [
+    92,
+    94
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 16511,
+     "type": "FAT12"
+    },
+    {
+     "index": 2,
+     "debut": 16512,
+     "fin": 82047,
+     "type": "FAT16"
+    },
+    {
+     "index": 3,
+     "debut": 82048,
+     "fin": 213119,
+     "type": "W95 FAT32"
+    }
+   ],
+   "metadonnees_nist": "fat-01 Metadata found 3 files, not found 0, total 3 deleted files",
+   "resume_nist": {
+    "fichiers": 3,
+    "intacts": 3,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "XBEID.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 712,
+     "secteurs": [
+      [
+       298,
+       298
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Betelgeuse.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 712,
+     "secteurs": [
+      [
+       17058,
+       17058
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Bellatrix.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 712,
+     "secteurs": [
+      [
+       90243,
+       90243
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-02-fat",
+   "section_nist": "fat-02",
+   "cas": "DFR-02",
+   "pages_pdf": [
+    95,
+    97
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 16511,
+     "type": "FAT12"
+    },
+    {
+     "index": 2,
+     "debut": 16512,
+     "fin": 82047,
+     "type": "FAT16"
+    },
+    {
+     "index": 3,
+     "debut": 82048,
+     "fin": 606335,
+     "type": "W95 FAT32"
+    }
+   ],
+   "metadonnees_nist": "fat-02 Metadata found 3 files, not found 0, total 3 deleted files",
+   "resume_nist": {
+    "fichiers": 3,
+    "intacts": 3,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "XBEID.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       238,
+       241
+      ],
+      [
+       246,
+       249
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Betelgeuse.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       16814,
+       16817
+      ],
+      [
+       16822,
+       16825
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Bellatrix.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90248,
+       90251
+      ],
+      [
+       90256,
+       90259
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-04-fat",
+   "section_nist": "fat-04",
+   "cas": "DFR-04",
+   "pages_pdf": [
+    100,
+    107
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 16511,
+     "type": "FAT12"
+    },
+    {
+     "index": 2,
+     "debut": 16512,
+     "fin": 82047,
+     "type": "FAT16"
+    },
+    {
+     "index": 3,
+     "debut": 82048,
+     "fin": 213119,
+     "type": "W95 FAT32"
+    }
+   ],
+   "metadonnees_nist": "fat-04 Metadata found 0 files, not found 36, total 36 deleted files",
+   "resume_nist": {
+    "fichiers": 36,
+    "intacts": 36,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "नान.txt1",
+     "nom_nist": "naan.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       297,
+       304
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "پکوڑا.txt1",
+     "nom_nist": "pakora.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       313,
+       320
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "서울.txt1",
+     "nom_nist": "seoul.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       329,
+       336
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "گردو.txt1",
+     "nom_nist": "walnut.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       353,
+       360
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "חומוס.txt1",
+     "nom_nist": "hummus.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       369,
+       376
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ينطاج.txt1",
+     "nom_nist": "tagine.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       385,
+       392
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "чай.txt1",
+     "nom_nist": "tea.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       393,
+       400
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ミツビシ.txt1",
+     "nom_nist": "mitsubishi-k.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       409,
+       416
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "みつびし.txt1",
+     "nom_nist": "mitsubishi-h.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       417,
+       424
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gefäß.txt1",
+     "nom_nist": "vessel.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       433,
+       440
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "北京.txt1",
+     "nom_nist": "beijing.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       441,
+       448
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "東京.txt1",
+     "nom_nist": "tokyo.txt1",
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       465,
+       472
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "नान.txt2",
+     "nom_nist": "naan.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17057,
+       17064
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "پکوڑا.txt2",
+     "nom_nist": "pakora.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17073,
+       17080
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "서울.txt2",
+     "nom_nist": "seoul.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17089,
+       17096
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "گردو.txt2",
+     "nom_nist": "walnut.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17113,
+       17120
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "חומוס.txt2",
+     "nom_nist": "hummus.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17129,
+       17136
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ينطاج.txt2",
+     "nom_nist": "tagine.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17145,
+       17152
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "чай.txt2",
+     "nom_nist": "tea.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17153,
+       17160
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ミツビシ.txt2",
+     "nom_nist": "mitsubishi-k.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17169,
+       17176
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "みつびし.txt2",
+     "nom_nist": "mitsubishi-h.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17177,
+       17184
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gefäß.txt2",
+     "nom_nist": "vessel.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17193,
+       17200
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "北京.txt2",
+     "nom_nist": "beijing.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17201,
+       17208
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "東京.txt2",
+     "nom_nist": "tokyo.txt2",
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17225,
+       17232
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "नान.txt3",
+     "nom_nist": "naan.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90242,
+       90249
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "پکوڑا.txt3",
+     "nom_nist": "pakora.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90258,
+       90265
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "서울.txt3",
+     "nom_nist": "seoul.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90274,
+       90281
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "گردو.txt3",
+     "nom_nist": "walnut.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90299,
+       90306
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "חומוס.txt3",
+     "nom_nist": "hummus.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90315,
+       90322
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ينطاج.txt3",
+     "nom_nist": "tagine.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90331,
+       90338
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "чай.txt3",
+     "nom_nist": "tea.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90339,
+       90346
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ミツビシ.txt3",
+     "nom_nist": "mitsubishi-k.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90355,
+       90362
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "みつびし.txt3",
+     "nom_nist": "mitsubishi-h.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90364,
+       90371
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gefäß.txt3",
+     "nom_nist": "vessel.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90380,
+       90387
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "intacts_deduits_du_resume": true,
+     "attendu": "intact"
+    },
+    {
+     "nom": "北京.txt3",
+     "nom_nist": "beijing.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90388,
+       90395
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "東京.txt3",
+     "nom_nist": "tokyo.txt3",
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90412,
+       90419
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-07-fat",
+   "section_nist": "fat-07",
+   "cas": "DFR-07",
+   "pages_pdf": [
+    117,
+    119
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 16511,
+     "type": "FAT12"
+    },
+    {
+     "index": 2,
+     "debut": 16512,
+     "fin": 82047,
+     "type": "FAT16"
+    },
+    {
+     "index": 3,
+     "debut": 82048,
+     "fin": 213119,
+     "type": "W95 FAT32"
+    }
+   ],
+   "metadonnees_nist": "fat-07 Metadata found 9 files, not found 6, total 15 deleted files",
+   "resume_nist": {
+    "fichiers": 15,
+    "intacts": 6,
+    "partiels": 0,
+    "ecrases": 9
+   },
+   "supprimes": [
+    {
+     "nom": "XBEID.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       204,
+       211
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "XFURUD.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "XCAPH.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       212,
+       219
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "XFURUD.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "XDUBHE.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       220,
+       227
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "Graffias.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "XFURUD.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 8192,
+     "secteurs": [
+      [
+       204,
+       219
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "XBEID.TXT",
+      "XCAPH.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Graffias.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       220,
+       227
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "XDUBHE.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Betelgeuse.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17065,
+       17072
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "Fomalhaut.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Capella.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17073,
+       17080
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Fomalhaut.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Deneb.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17081,
+       17088
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Gemma.TXT"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Fomalhaut.TXT",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 8192,
+     "secteurs": [
+      [
+       17065,
+       17072
+      ],
+      [
+       17073,
+       17080
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Betelgeuse.txt",
+      "Capella.txt"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gemma.TXT",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       17081,
+       17088
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Deneb.txt"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Bellatrix.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90250,
+       90257
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "FumAlSamakah.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Canopus.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90258,
+       90265
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "FumAlSamakah.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Denebola.TXT",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90266,
+       90273
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Giauzar.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "FumAlSamakah.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 8192,
+     "secteurs": [
+      [
+       90250,
+       90257
+      ],
+      [
+       90258,
+       90265
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Bellatrix.txt",
+      "Canopus.txt"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Giauzar.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       90266,
+       90273
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Denebola.TXT"
+     ],
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-01-ntfs",
+   "section_nist": "ntfs-01",
+   "cas": "DFR-01",
+   "pages_pdf": [
+    185,
+    186
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 61,
+     "fin": 586941,
+     "type": "HPFS/NTFS"
+    }
+   ],
+   "metadonnees_nist": "ntfs-01 Metadata found 1 files, not found 0, total 1 deleted files",
+   "resume_nist": {
+    "fichiers": 1,
+    "intacts": 1,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "Bunda.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4296,
+     "secteurs": [
+      [
+       107005,
+       107012
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-04-ntfs",
+   "section_nist": "ntfs-04",
+   "cas": "DFR-04",
+   "pages_pdf": [
+    189,
+    192
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 409727,
+     "type": "HPFS/NTFS"
+    }
+   ],
+   "metadonnees_nist": "ntfs-04 Metadata found 0 files, not found 12, total 12 deleted files",
+   "resume_nist": {
+    "fichiers": 12,
+    "intacts": 12,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "नान.txt",
+     "nom_nist": "naan.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       205370,
+       205373
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "پکوڑا.txt",
+     "nom_nist": "pakora.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       213560,
+       213563
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "서울.txt",
+     "nom_nist": "seoul.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       221752,
+       221755
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "گردو.txt",
+     "nom_nist": "walnut.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       234040,
+       234043
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "חומוס.txt",
+     "nom_nist": "hummus.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       242232,
+       242235
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ينطاج.txt",
+     "nom_nist": "tagine.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       250424,
+       250427
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "чай.txt",
+     "nom_nist": "tea.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       254520,
+       254523
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "ミツビシ.txt",
+     "nom_nist": "mitsubishi-k.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       262712,
+       262715
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "みつびし.txt",
+     "nom_nist": "mitsubishi-h.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       266808,
+       266811
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gefäß.txt",
+     "nom_nist": "vessel.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       275000,
+       275003
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "北京.txt",
+     "nom_nist": "beijing.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       279096,
+       279099
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "東京.txt",
+     "nom_nist": "tokyo.txt",
+     "partition": 1,
+     "taille": 2048,
+     "secteurs": [
+      [
+       291384,
+       291387
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 4,
+     "secteurs_intacts": 4,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-07-ntfs",
+   "section_nist": "ntfs-07",
+   "cas": "DFR-07",
+   "pages_pdf": [
+    198,
+    199
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 128,
+     "fin": 2091135,
+     "type": "HPFS/NTFS"
+    }
+   ],
+   "metadonnees_nist": "ntfs-07 Metadata found 3 files, not found 2, total 5 deleted files",
+   "resume_nist": {
+    "fichiers": 5,
+    "intacts": 1,
+    "partiels": 0,
+    "ecrases": 4
+   },
+   "supprimes": [
+    {
+     "nom": "Bunda.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1002177,
+       1002184
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": null,
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Castor.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1006272,
+       1006279
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "Furud.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Duhr.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1010368,
+       1010375
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Furud.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Furud.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 7680,
+     "secteurs": [
+      [
+       1006273,
+       1006279
+      ],
+      [
+       1010368,
+       1010375
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 15,
+     "secteurs_intacts": 15,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Castor.txt",
+      "Duhr.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Grumium.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 512,
+     "secteurs": [
+      [
+       697262,
+       697262
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "ecrase"
+    }
+   ]
+  },
+  {
+   "image": "dfr-01-ext",
+   "section_nist": "ext-01",
+   "cas": "DFR-01",
+   "pages_pdf": [
+    3,
+    4
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 61,
+     "fin": 651235,
+     "type": "Linux"
+    },
+    {
+     "index": 2,
+     "debut": 651236,
+     "fin": 1302471,
+     "type": "Linux"
+    },
+    {
+     "index": 3,
+     "debut": 1302472,
+     "fin": 1953707,
+     "type": "Linux"
+    }
+   ],
+   "metadonnees_nist": "ext-01 Metadata found 3 files, not found 0, total 3 deleted files",
+   "resume_nist": {
+    "fichiers": 3,
+    "intacts": 3,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "Bellatrix.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 712,
+     "secteurs": [
+      [
+       7231,
+       7231
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Bunda.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 712,
+     "secteurs": [
+      [
+       658406,
+       658406
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    },
+    {
+     "nom": "Botein.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 712,
+     "secteurs": [
+      [
+       1319378,
+       1319378
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 1,
+     "secteurs_intacts": 1,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-07-ext",
+   "section_nist": "ext-07",
+   "cas": "DFR-07",
+   "pages_pdf": [
+    28,
+    31
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": 61,
+     "fin": 651235,
+     "type": "Linux"
+    },
+    {
+     "index": 2,
+     "debut": 651236,
+     "fin": 1302471,
+     "type": "Linux"
+    },
+    {
+     "index": 3,
+     "debut": 1302472,
+     "fin": 1953707,
+     "type": "Linux"
+    }
+   ],
+   "metadonnees_nist": "ext-07 Metadata found 9 files, not found 6, total 15 deleted files",
+   "resume_nist": {
+    "fichiers": 15,
+    "intacts": 6,
+    "partiels": 1,
+    "ecrases": 8
+   },
+   "supprimes": [
+    {
+     "nom": "Bellatrix.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       10303,
+       10310
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "FumAlSamakah.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Canopus.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       11327,
+       11334
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "FumAlSamakah.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Denebola.TXT",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4096,
+     "secteurs": [
+      [
+       12351,
+       12352
+      ],
+      [
+       12353,
+       12358
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "FumAlSamakah.txt",
+      "Giauzar.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "FumAlSamakah.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 8192,
+     "secteurs": [
+      [
+       10305,
+       10310
+      ],
+      [
+       11327,
+       11334
+      ],
+      [
+       12351,
+       12352
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Bellatrix.txt",
+      "Canopus.txt",
+      "Denebola.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Giauzar.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 3072,
+     "secteurs": [
+      [
+       12353,
+       12358
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 6,
+     "secteurs_intacts": 6,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Denebola.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Bunda.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       658406,
+       658413
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "Grumium.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Castor.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       659430,
+       659437
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "Furud.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Duhr.TXT",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 4096,
+     "secteurs": [
+      [
+       660454,
+       660461
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Furud.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Furud.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 8192,
+     "secteurs": [
+      [
+       659430,
+       659437
+      ],
+      [
+       660454,
+       660461
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Castor.txt",
+      "Duhr.TXT"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Grumium.txt",
+     "nom_nist": null,
+     "partition": 2,
+     "taille": 3072,
+     "secteurs": [
+      [
+       658408,
+       658413
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 6,
+     "secteurs_intacts": 6,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Bunda.txt"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Botein.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1319386,
+       1319393
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "fornax.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Chort.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1319394,
+       1319401
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 0,
+     "metadonnees": "absentes",
+     "recouvrements": [
+      "fornax.txt"
+     ],
+     "attendu": "ecrase"
+    },
+    {
+     "nom": "Diadem.TXT",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1319402,
+       1319403
+      ],
+      [
+       1319404,
+       1319409
+      ]
+     ],
+     "source_secteurs": "Layout History",
+     "secteurs_total": 8,
+     "secteurs_intacts": 6,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "partiel"
+    },
+    {
+     "nom": "fornax.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 8192,
+     "secteurs": [
+      [
+       1319386,
+       1319401
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 16,
+     "secteurs_intacts": 16,
+     "metadonnees": "presentes",
+     "recouvrements": [
+      "Botein.txt",
+      "Chort.txt"
+     ],
+     "attendu": "intact"
+    },
+    {
+     "nom": "Gomeisa.txt",
+     "nom_nist": null,
+     "partition": 3,
+     "taille": 4096,
+     "secteurs": [
+      [
+       1388138,
+       1388145
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  },
+  {
+   "image": "dfr-01-xfat",
+   "section_nist": "xfat-01",
+   "cas": "DFR-01",
+   "pages_pdf": [
+    244,
+    245
+   ],
+   "partitions": [
+    {
+     "index": 1,
+     "debut": null,
+     "fin": null,
+     "type": "GPT, exFat (début non indiqué par le NIST)"
+    }
+   ],
+   "metadonnees_nist": "xfat-01 Metadata found 1 files, not found 0, total 1 deleted files",
+   "resume_nist": {
+    "fichiers": 1,
+    "intacts": 1,
+    "partiels": 0,
+    "ecrases": 0
+   },
+   "supprimes": [
+    {
+     "nom": "Betelgeuse.txt",
+     "nom_nist": null,
+     "partition": 1,
+     "taille": 4396,
+     "secteurs": [
+      [
+       2392,
+       2399
+      ]
+     ],
+     "source_secteurs": "Sector List",
+     "secteurs_total": 8,
+     "secteurs_intacts": 8,
+     "metadonnees": "presentes",
+     "recouvrements": null,
+     "attendu": "intact"
+    }
+   ]
+  }
+ ]
+}
