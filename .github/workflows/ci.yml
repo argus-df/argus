@@ -171,8 +171,10 @@ jobs:
       - name: Système (paquets Kali, compte kali, uv)
         run: |
           apt-get update
+          # Qt (interface graphique) : en plus des bibliothèques déjà demandées sous Ubuntu, glib, absente
+          # d'une Kali minimale (conteneur, installation sans bureau).
           apt-get install -y --no-install-recommends git ca-certificates curl python3 \
-            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0t64
           useradd -m -s /bin/bash kali
           curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
       - name: Relevé de la distribution (pour un futur paquet .deb)
@@ -208,6 +210,19 @@ jobs:
           path: src-argus/nist-images
           key: nist-dfr-${{ hashFiles('src-argus/validation/nist-dfr/images.json') }}
       - run: chown -R kali:kali src-argus archive kali-releve
+      - name: Bibliothèques système manquantes (Qt et exécutable), relevé sans échec
+        run: |
+          $AS_KALI bash -c 'cd src-argus && uv sync -q'
+          tar -xzf archive/argus-df-*-linux-x64.tar.gz -C archive
+          {
+            echo "== Qt de PySide6 (installation uv)"
+            find src-argus/.venv -path '*PySide6/Qt/*' \( -name '*.so*' \) -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u
+            echo "== Exécutable PyInstaller"
+            find archive/argus-df -name '*.so*' -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u
+            echo "== fin"
+          } | tee kali-releve/bibliotheques-manquantes.txt
+          rm -rf archive/argus-df
+          chown -R kali:kali kali-releve
       - name: Tests (compte kali)
         working-directory: src-argus
         run: $AS_KALI bash -c 'uv sync && uv run pytest -rs'
