@@ -154,3 +154,75 @@ jobs:
           name: validation-nist-${{ matrix.os }}
           path: resultats-nist/
           if-no-files-found: warn
+
+  kali:
+    # Kali Linux, cible prioritaire : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
+    # compte ordinaire (« kali »), comme sur un poste Kali, et non sous root.
+    name: Kali Linux (kali-rolling)
+    needs: [reference-images, executables]
+    runs-on: ubuntu-latest
+    container: kalilinux/kali-rolling
+    defaults:
+      run:
+        shell: bash  # -eo pipefail : un échec avant « tee » fait échouer l'étape
+    env:
+      AS_KALI: runuser -u kali -- env HOME=/home/kali PATH=/usr/local/bin:/usr/bin:/bin UV_PYTHON=3.12
+    steps:
+      - name: Système (paquets Kali, compte kali, uv)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl python3 \
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          useradd -m -s /bin/bash kali
+          curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+      - name: Relevé de la distribution (pour un futur paquet .deb)
+        run: |
+          mkdir -p kali-releve
+          {
+            echo "== /etc/os-release"; cat /etc/os-release
+            echo "== uname"; uname -a
+            echo "== python3 du système"; python3 --version
+            echo "== Paquets Kali utiles à ARGUS DF (apt-cache policy)"
+            for p in python3-tsk python3-pytsk3 python3-libewf libewf-tools sleuthkit python3-pyside6.qtwidgets \
+                     python3-typer python3-rich python3-sqlalchemy python3-alembic python3-argon2 python3-cryptography \
+                     python3-reportlab python3-pil python3-tzdata argus-server argus-client; do
+              echo "-- $p"; apt-cache policy "$p" | sed -n '2,3p'
+            done
+          } | tee kali-releve/distribution.txt
+      - uses: actions/checkout@v4
+        with:
+          path: src-argus
+      - uses: actions/download-artifact@v4
+        with:
+          name: reference-images
+          path: src-argus/tests/data/
+      - name: Archive Linux construite par le job « Exécutables »
+        uses: actions/download-artifact@v4
+        with:
+          pattern: argus-df-*-linux-x64
+          path: archive
+          merge-multiple: true
+      - name: Archives NIST (cache partagé avec la validation NIST)
+        uses: actions/cache@v4
+        with:
+          path: src-argus/nist-images
+          key: nist-dfr-${{ hashFiles('src-argus/validation/nist-dfr/images.json') }}
+      - run: chown -R kali:kali src-argus archive kali-releve
+      - name: Tests (compte kali)
+        working-directory: src-argus
+        run: $AS_KALI bash -c 'uv sync && uv run pytest -rs'
+      - name: Exécutable Linux sur Kali (empreinte, puis parcours complet sur le disque MBR)
+        working-directory: archive
+        run: |
+          $AS_KALI bash -c 'sha256sum -c argus-df-*-linux-x64.tar.gz.sha256 && tar -xzf argus-df-*-linux-x64.tar.gz'
+          cd ../src-argus
+          $AS_KALI bash -c 'uv run python scripts/smoke_dist.py ../archive/argus-df tests/data/disks/disk-mbr.E01' | tee ../kali-releve/executable.txt
+      - name: Validation NIST sur Kali
+        working-directory: src-argus
+        run: $AS_KALI bash -c 'uv run python scripts/validate_nist_dfr.py --images nist-images --telecharger --sortie ../kali-releve/nist --reference validation/nist-dfr/resultats-reference.json'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kali-rolling
+          path: kali-releve/
+          if-no-files-found: warn
