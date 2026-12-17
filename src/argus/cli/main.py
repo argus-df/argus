@@ -30,7 +30,7 @@ from argus.services import recovery as recovery_service
 from argus.services import report as report_service
 from argus.services import timeline as timeline_service
 
-app = typer.Typer(help="ARGUS - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
+app = typer.Typer(help="ARGUS DF (Digital Forensics) - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
 case_app = typer.Typer(help="Dossiers d'enquête.", no_args_is_help=True)
 evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
@@ -120,7 +120,7 @@ def parse_day(value: str | None) -> date | None:
 
 def _show_version(value: bool) -> None:
     if value:
-        typer.echo(f"ARGUS {__version__}")
+        typer.echo(f"ARGUS DF {__version__}")
         raise typer.Exit()
 
 
@@ -765,7 +765,7 @@ def timeline_build(
         if src["heure_locale"]:
             line += f" ; heure locale FAT/exFAT ({', '.join(src['heure_locale'])}) lue dans le fuseau {run.source_tz}"
         if src["recuperation"] is None:
-            line += " ; corbeille non lue (« argus evidence recover » l'ajoute)"
+            line += " ; corbeille non lue (« argus-df evidence recover » l'ajoute)"
         console.print(line)
     for label in summary["preuves_non_analysees"]:
         console.print(f"  [yellow]{label} : non analysée, absente de la chronologie[/yellow]")

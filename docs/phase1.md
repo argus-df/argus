@@ -55,14 +55,14 @@ du contenu ; le test `test_stored_seal_is_checked` couvre ce cas.
 ## Utilisation
 
 ```
-argus init --admin admin --nom "Administrateur"
-argus login admin
-argus user add fall --nom "Awa Fall" --niveau 2
-argus case create CASE-2026-001 --titre "Fraude bancaire" --reference "Réquisition 42/2026"
-argus case assign CASE-2026-001 fall --jusqu-au 2027-06-30
-argus logout
-argus login fall
-argus evidence add CASE-2026-001 disque01.E01 --scelle S-014 --saisi-par "OPJ Diallo" --saisi-le 2026-11-30
-argus evidence verify CASE-2026-001
-argus audit verify
+argus-df init --admin admin --nom "Administrateur"
+argus-df login admin
+argus-df user add fall --nom "Awa Fall" --niveau 2
+argus-df case create CASE-2026-001 --titre "Fraude bancaire" --reference "Réquisition 42/2026"
+argus-df case assign CASE-2026-001 fall --jusqu-au 2027-06-30
+argus-df logout
+argus-df login fall
+argus-df evidence add CASE-2026-001 disque01.E01 --scelle S-014 --saisi-par "OPJ Diallo" --saisi-le 2026-11-30
+argus-df evidence verify CASE-2026-001
+argus-df audit verify
 ```

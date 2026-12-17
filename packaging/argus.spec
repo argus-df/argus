@@ -1,10 +1,10 @@
 # Recette PyInstaller : un dossier par système avec deux exécutables qui partagent les mêmes
-# bibliothèques, `argus` (console) et `argus-gui` (fenêtre, sans console sous Windows).
+# bibliothèques, `argus-df` (console) et `argus-df-gui` (fenêtre, sans console sous Windows).
 #
 #   uv sync --group dist
 #   uv run pyinstaller packaging/argus.spec --noconfirm
 #
-# Résultat : dist/argus/ (argus, argus-gui et _internal/).
+# Résultat : dist/argus-df/ (argus-df, argus-df-gui et _internal/).
 
 from pathlib import Path
 
@@ -59,10 +59,10 @@ def executable(a, name, console):
 
 
 coll = COLLECT(
-    executable(cli, "argus", console=True),
-    executable(gui, "argus-gui", console=False),
+    executable(cli, "argus-df", console=True),
+    executable(gui, "argus-df-gui", console=False),
     cli.binaries, cli.datas,
     gui.binaries, gui.datas,
-    name="argus",
+    name="argus-df",
     upx=False,
 )

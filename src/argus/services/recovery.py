@@ -90,7 +90,7 @@ def latest_recovery(db: Session, analysis: Analysis, ev: Evidence) -> Recovery:
         .limit(1)
     )
     if rec is None:
-        raise NotFound(f"Aucune récupération sur la dernière analyse de {ev.label} : lancez « argus evidence recover ».")
+        raise NotFound(f"Aucune récupération sur la dernière analyse de {ev.label} : lancez « argus-df evidence recover ».")
     return rec
 
 

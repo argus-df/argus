@@ -99,19 +99,19 @@ jobs:
       - name: Construction (PyInstaller)
         run: uv run pyinstaller packaging/argus.spec --noconfirm
       - name: Essai de l'exécutable sur le disque MBR (E01)
-        run: uv run python scripts/smoke_dist.py dist/argus tests/data/disks/disk-mbr.E01
+        run: uv run python scripts/smoke_dist.py dist/argus-df tests/data/disks/disk-mbr.E01
       - name: Archive et empreinte
         id: archive
         shell: bash
         run: |
           version=$(uv run python -c "import argus; print(argus.__version__)")
-          name="argus-${version}-${{ matrix.platform }}"
+          name="argus-df-${version}-${{ matrix.platform }}"
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
-            7z a -tzip "../${name}.zip" argus > /dev/null
+            7z a -tzip "../${name}.zip" argus-df > /dev/null
             archive="${name}.zip"
           else
-            tar -czf "../${name}.tar.gz" argus
+            tar -czf "../${name}.tar.gz" argus-df
             archive="${name}.tar.gz"
           fi
           cd ..

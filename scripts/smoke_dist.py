@@ -1,10 +1,10 @@
 """Essai de l'exécutable produit par PyInstaller, hors de l'environnement Python du projet.
 
-    python scripts/smoke_dist.py dist/argus tests/data/disks/disk-mbr.E01
+    python scripts/smoke_dist.py dist/argus-df tests/data/disks/disk-mbr.E01
 
-Joue avec `argus` le parcours complet d'un dossier sur une image E01 (initialisation, comptes,
+Joue avec `argus-df` le parcours complet d'un dossier sur une image E01 (initialisation, comptes,
 enregistrement, analyse, récupération, chronologie, rapport signé, vérification, journal), puis
-lance `argus-gui` sans écran et vérifie que la fenêtre de connexion tient. Chaque étape touche
+lance `argus-df-gui` sans écran et vérifie que la fenêtre de connexion tient. Chaque étape touche
 une bibliothèque embarquée : libewf, TSK, Pillow, Argon2, cryptography, Alembic, tzdata, les
 polices de reportlab, Qt.
 """
@@ -30,7 +30,7 @@ CASE = "CASE-2026-901"
 def main(dist: Path, image: Path) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     suffix = ".exe" if os.name == "nt" else ""
-    cli, gui = dist / f"argus{suffix}", dist / f"argus-gui{suffix}"
+    cli, gui = dist / f"argus-df{suffix}", dist / f"argus-df-gui{suffix}"
     for exe in (cli, gui):
         if not exe.is_file():
             sys.exit(f"Exécutable absent : {exe}")
@@ -45,7 +45,7 @@ def main(dist: Path, image: Path) -> int:
         )  # fmt: skip
         text = r.stdout.decode("utf-8") + r.stderr.decode("utf-8")
         status = "ok" if r.returncode == code else "ÉCHEC"
-        print(f"[{status}] argus {' '.join(args)} -> {r.returncode}")
+        print(f"[{status}] argus-df {' '.join(args)} -> {r.returncode}")
         if r.returncode != code:
             print(text)
             sys.exit(1)
@@ -103,9 +103,9 @@ def main(dist: Path, image: Path) -> int:
     if alive:
         proc.kill()
     output = proc.communicate()[0].decode("utf-8", "replace")
-    print(f"[{'ok' if alive else 'ÉCHEC'}] argus-gui démarrée sans écran")
+    print(f"[{'ok' if alive else 'ÉCHEC'}] argus-df-gui démarrée sans écran")
     if not alive:
-        problems.append(f"argus-gui s'est arrêtée (code {proc.returncode}) : {output}")
+        problems.append(f"argus-df-gui s'est arrêtée (code {proc.returncode}) : {output}")
 
     print(f"\n{version.strip()} : {len(parts)} partitions, {len(files)} entrées, {len(rows)} événements, rapport {check['rapport']}")
     if problems:

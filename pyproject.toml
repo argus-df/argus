@@ -1,7 +1,7 @@
 [project]
-name = "argus-forensics"
+name = "argus-df"
 version = "0.1.0"
-description = "ARGUS - plateforme d'investigation numérique (démonstrateur)"
+description = "ARGUS DF (Digital Forensics) - plateforme d'investigation numérique (démonstrateur)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -20,10 +20,14 @@ dependencies = [
 ]
 
 [project.scripts]
+argus-df = "argus.cli.main:app"
+# Ancien nom, gardé pour la transition (installations pip et Windows seulement :
+# Debian et Kali ont déjà une commande /usr/sbin/argus, paquet argus-server).
 argus = "argus.cli.main:app"
 
 [project.gui-scripts]
-argus-gui = "argus.gui.app:main"
+argus-df-gui = "argus.gui.app:main"
+argus-gui = "argus.gui.app:main"  # ancien nom, transition
 
 [dependency-groups]
 dev = [

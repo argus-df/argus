@@ -321,7 +321,7 @@ def render(data: dict) -> bytes:
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
         title=f"Rapport {r['numero']}", author=r["auteur"]["nom"], subject=f"Dossier {data['dossier']['numero']}",
-        creator=f"ARGUS {r['argus']}", invariant=1,
+        creator=f"ARGUS DF {r['argus']}", invariant=1,
     )  # fmt: skip
     story = (
         _cover(data, st) + _evidence(data, st) + _tools(data, st) + _results(data, st)
@@ -329,7 +329,7 @@ def render(data: dict) -> bytes:
     )  # fmt: skip
 
     class Canvas(_NumberedCanvas):
-        footer_text = f"ARGUS — rapport {r['numero']} — dossier {data['dossier']['numero']}"
+        footer_text = f"ARGUS DF — rapport {r['numero']} — dossier {data['dossier']['numero']}"
 
     doc.build(story, canvasmaker=Canvas)
     return buffer.getvalue()

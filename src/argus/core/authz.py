@@ -111,7 +111,7 @@ def has_active_assignment(db: Session, user_id: int, case_id: int) -> bool:
 def check(db: Session, actor: Actor | None, action: str, case: Case | None = None) -> str | None:
     """Retourne None si l'action est permise, sinon le motif du refus."""
     if actor is None:
-        return "Authentification requise : lancez « argus login »."
+        return "Authentification requise : lancez « argus-df login »."
 
     if action in ADMIN_ACTIONS:
         if actor.level != Level.ADMIN:

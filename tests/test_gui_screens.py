@@ -82,7 +82,7 @@ def test_login_dialog_refuses_then_accepts(qtbot, workspace):
 def test_gui_needs_an_initialized_workspace(tmp_path, capsys):
     from argus.config import resolve_paths
 
-    assert "argus init" in not_initialized(resolve_paths(tmp_path / "vide"))
+    assert "argus-df init" in not_initialized(resolve_paths(tmp_path / "vide"))
     assert main(tmp_path / "vide") == 2
     assert "non initialisé" in capsys.readouterr().err
 

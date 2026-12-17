@@ -25,14 +25,14 @@ Exécution : <https://github.com/zedexfasho/argus/actions/runs/47592734547>.
 Commandes :
 
 ```
-argus evidence recover <dossier> <preuve>
-argus evidence deleted <dossier> <preuve> [--etat intact|partiel|metadonnees_seules] [--json]
-argus evidence carved <dossier> <preuve> [--etat recupere|altere|fragment] [--json]
-argus evidence extract-carved <dossier> <preuve> <id> --vers <répertoire>
-argus evidence recycle-bin <dossier> <preuve> [--json]
+argus-df evidence recover <dossier> <preuve>
+argus-df evidence deleted <dossier> <preuve> [--etat intact|partiel|metadonnees_seules] [--json]
+argus-df evidence carved <dossier> <preuve> [--etat recupere|altere|fragment] [--json]
+argus-df evidence extract-carved <dossier> <preuve> <id> --vers <répertoire>
+argus-df evidence recycle-bin <dossier> <preuve> [--json]
 ```
 
-Niveau requis : L2 Technicien forensic, comme pour l'analyse. L'export (`argus evidence export`, format `argus-analyse-v2`) contient désormais un bloc `recuperation`.
+Niveau requis : L2 Technicien forensic, comme pour l'analyse. L'export (`argus-df evidence export`, format `argus-analyse-v2`) contient désormais un bloc `recuperation`.
 
 ## Comment la mesure est faite
 

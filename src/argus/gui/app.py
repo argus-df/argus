@@ -20,7 +20,7 @@ class LoginDialog(QDialog):
     def __init__(self, ctx: Context):
         super().__init__()
         self.ctx = ctx
-        self.setWindowTitle(f"ARGUS {__version__} — connexion")
+        self.setWindowTitle(f"ARGUS DF {__version__} — connexion")
         self.banner = Banner()
         self.username = QLineEdit()
         self.password = QLineEdit()
@@ -34,7 +34,7 @@ class LoginDialog(QDialog):
         buttons.accepted.connect(self.submit)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"<b>ARGUS</b> — espace {ctx.paths.home}"))
+        layout.addWidget(QLabel(f"<b>ARGUS DF</b> — espace {ctx.paths.home}"))
         layout.addWidget(self.banner)
         layout.addLayout(form)
         layout.addWidget(buttons)
@@ -53,12 +53,12 @@ class LoginDialog(QDialog):
 
 def not_initialized(paths: Paths) -> str | None:
     if not paths.db.is_file():
-        return f"Espace ARGUS non initialisé dans {paths.home} : lancez d'abord « argus init »."
+        return f"Espace ARGUS non initialisé dans {paths.home} : lancez d'abord « argus-df init »."
     return None
 
 
 def home_from_argv(argv: list[str]) -> str | None:
-    """`argus-gui --home DIR` (sinon ARGUS_HOME, sinon l'emplacement par défaut)."""
+    """`argus-df-gui --home DIR` (sinon ARGUS_HOME, sinon l'emplacement par défaut)."""
     for i, arg in enumerate(argv):
         if arg == "--home" and i + 1 < len(argv):
             return argv[i + 1]
@@ -73,12 +73,12 @@ def main(home: str | Path | None = None) -> int:
     if problem:
         if sys.stderr is not None:
             print(problem, file=sys.stderr)
-        else:  # exécutable sans console (argus-gui sous Windows) : pas de sortie d'erreur
+        else:  # exécutable sans console (argus-df-gui sous Windows) : pas de sortie d'erreur
             _ = QApplication.instance() or QApplication(sys.argv[:1])
-            QMessageBox.critical(None, "ARGUS", problem)
+            QMessageBox.critical(None, "ARGUS DF", problem)
         return 2
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    app.setApplicationName("ARGUS")
+    app.setApplicationName("ARGUS DF")
     app.setStyle("Fusion")
     ctx = Context(paths)
     try:

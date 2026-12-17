@@ -70,7 +70,7 @@ def latest_analysis(db: Session, ev: Evidence) -> Analysis:
         .limit(1)
     )
     if analysis is None:
-        raise NotFound(f"La preuve {ev.label} n'a pas encore été analysée : lancez « argus evidence analyze ».")
+        raise NotFound(f"La preuve {ev.label} n'a pas encore été analysée : lancez « argus-df evidence analyze ».")
     return analysis
 
 

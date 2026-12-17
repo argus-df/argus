@@ -24,7 +24,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctx = ctx
         self.number: str | None = None
-        self.setWindowTitle(f"ARGUS {__version__} — {ctx.describe()}")
+        self.setWindowTitle(f"ARGUS DF {__version__} — {ctx.describe()}")
         self.resize(1360, 820)
 
         self.banner = Banner()

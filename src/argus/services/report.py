@@ -183,7 +183,7 @@ def _journal_section(db: Session, case: Case) -> dict:
 
 def _tools() -> list[dict]:
     return [
-        {"nom": "ARGUS", "version": __version__, "role": "Démonstrateur : dossiers, preuves, journal, analyses, rapport"},
+        {"nom": "ARGUS DF", "version": __version__, "role": "Démonstrateur : dossiers, preuves, journal, analyses, rapport"},
         {"nom": "The Sleuth Kit", "version": str(pytsk3.TSK_VERSION_STR), "role": "Partitions et systèmes de fichiers"},
         {"nom": "pytsk3", "version": pytsk3.get_version(), "role": "Liaison Python de The Sleuth Kit"},
         {"nom": "libewf (pyewf)", "version": pyewf.get_version(), "role": "Lecture des images E01"},
@@ -221,21 +221,21 @@ def collect(db: Session, case: Case, author: User, number: str, generated_at: st
             erreurs.append({"preuve": ev.label, "erreurs": errs})
             etapes.append({
                 "titre": f"{ev.label} : vérifier, puis analyser l'image",
-                "commande": f"argus evidence verify {case.number} {ev.label}\nargus evidence analyze {case.number} {ev.label}",
+                "commande": f"argus-df evidence verify {case.number} {ev.label}\nargus-df evidence analyze {case.number} {ev.label}",
                 "parametres": {"SHA-256 de l'image": ev.sha256, "Analyse de référence": str(a.id),
                                "ARGUS": a.argus_version, "The Sleuth Kit": a.tsk_version},
             })  # fmt: skip
             if run:
                 etapes.append({
                     "titre": f"{ev.label} : récupérer",
-                    "commande": f"argus evidence recover {case.number} {ev.label}",
+                    "commande": f"argus-df evidence recover {case.number} {ev.label}",
                     "parametres": {"Récupération de référence": str(run.id), "ARGUS": run.argus_version, "The Sleuth Kit": run.tsk_version},
                 })  # fmt: skip
     chrono = _timeline_section(db, case)
     if chrono:
         etapes.append({
             "titre": "Chronologie",
-            "commande": f"argus timeline build {case.number} --tz {chrono['fuseau']} --fuseau-source {chrono['fuseau_source']}",
+            "commande": f"argus-df timeline build {case.number} --tz {chrono['fuseau']} --fuseau-source {chrono['fuseau_source']}",
             "parametres": {"Chronologie de référence": str(chrono["id"]), "Événements": str(chrono["evenements"])},
         })  # fmt: skip
     level = LEVEL_LABELS[Level(author.level)]
@@ -248,7 +248,7 @@ def collect(db: Session, case: Case, author: User, number: str, generated_at: st
                 f"Ce rapport est signé numériquement (Ed25519) par la clé de l'installation ARGUS, d'empreinte "
                 f"{fingerprint}. La signature, et les empreintes SHA-256 de ce fichier et du fichier de données JSON qui "
                 f"l'accompagne, figurent dans le fichier « {number}.sig.json » et dans le journal d'audit "
-                f"(action report.generate). Vérification : argus report verify {number}.pdf"
+                f"(action report.generate). Vérification : argus-df report verify {number}.pdf"
             ),
             "lecture": (
                 "Dates en UTC (ISO 8601) sauf mention d'un fuseau. Empreintes en SHA-256 hexadécimal. Le fichier JSON "
@@ -275,7 +275,7 @@ def collect(db: Session, case: Case, author: User, number: str, generated_at: st
             "principe": (
                 "Relancer les commandes ci-dessous, avec les mêmes versions d'ARGUS et de The Sleuth Kit, sur une image "
                 "dont l'empreinte SHA-256 est identique, redonne les mêmes résultats : deux analyses produisent le même "
-                "export (argus evidence export, hors bloc « execution »), deux constructions de la chronologie le même "
+                "export (argus-df evidence export, hors bloc « execution »), deux constructions de la chronologie le même "
                 "CSV. Les identifiants d'analyse, de récupération et de chronologie désignent les exécutions dont ce "
                 "rapport présente les résultats."
             ),

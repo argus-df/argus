@@ -1,4 +1,4 @@
-"""Point d'entrée de l'exécutable `argus-gui` (sans console sous Windows)."""
+"""Point d'entrée de l'exécutable `argus-df-gui` (sans console sous Windows)."""
 
 import sys
 

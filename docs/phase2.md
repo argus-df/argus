@@ -22,7 +22,7 @@ Exécution : <https://github.com/zedexfasho/argus/actions/runs/47563844871>.
 | EF-12 Lecture seule | Chaque analyse recalcule d'abord l'empreinte de l'image. Si l'image a été modifiée, elle n'est pas analysée : ARGUS la marque « compromise » et inscrit une discordance au journal. |
 | EF-13 Chaîne de conservation | Chaque analyse, consultation, extraction, recherche et export est daté, attribué et journalisé, refus compris. |
 
-Commandes : `argus evidence analyze | partitions | files | file | extract | search | export`.
+Commandes : `argus-df evidence analyze | partitions | files | file | extract | search | export`.
 Niveau requis : L2 Technicien forensic. L1 enregistre et vérifie, mais n'explore pas.
 
 ## Comment la comparaison est faite
@@ -65,14 +65,14 @@ Niveau requis : L2 Technicien forensic. L1 enregistre et vérifie, mais n'explor
 ## Utilisation
 
 ```
-argus login fall
-argus evidence analyze CASE-2026-001 E-01
-argus evidence partitions CASE-2026-001 E-01
-argus evidence files CASE-2026-001 E-01 --incoherents
-argus evidence files CASE-2026-001 E-01 --supprimes --partition 3
-argus evidence file CASE-2026-001 E-01 412
-argus evidence extract CASE-2026-001 E-01 412 --vers extractions/
-argus evidence search CASE-2026-001 E-01 --mot-cle "virement"
-argus evidence search CASE-2026-001 E-01 --empreintes connus.sha256
-argus evidence export CASE-2026-001 E-01 --vers analyse-E-01.json
+argus-df login fall
+argus-df evidence analyze CASE-2026-001 E-01
+argus-df evidence partitions CASE-2026-001 E-01
+argus-df evidence files CASE-2026-001 E-01 --incoherents
+argus-df evidence files CASE-2026-001 E-01 --supprimes --partition 3
+argus-df evidence file CASE-2026-001 E-01 412
+argus-df evidence extract CASE-2026-001 E-01 412 --vers extractions/
+argus-df evidence search CASE-2026-001 E-01 --mot-cle "virement"
+argus-df evidence search CASE-2026-001 E-01 --empreintes connus.sha256
+argus-df evidence export CASE-2026-001 E-01 --vers analyse-E-01.json
 ```

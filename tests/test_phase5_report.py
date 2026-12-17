@@ -97,7 +97,7 @@ def test_report_content_covers_ef50_and_ef52(workspace, fat16, tmp_path):
 
     # Outils et versions.
     tools = {t["nom"]: t["version"] for t in data["outils"]}
-    assert {"ARGUS", "The Sleuth Kit", "pytsk3", "libewf (pyewf)", "Python", "ReportLab"} <= set(tools)
+    assert {"ARGUS DF", "The Sleuth Kit", "pytsk3", "libewf (pyewf)", "Python", "ReportLab"} <= set(tools)
 
     # Résultats : analyse, récupération, chronologie.
     [res] = data["resultats"]
@@ -117,9 +117,9 @@ def test_report_content_covers_ef50_and_ef52(workspace, fat16, tmp_path):
     # EF-52 : de quoi relancer à l'identique.
     steps = data["reproduction"]["etapes"]
     assert [s["commande"].splitlines()[-1] for s in steps] == [
-        f"argus evidence analyze {CASE} E-01",
-        f"argus evidence recover {CASE} E-01",
-        f"argus timeline build {CASE} --tz Africa/Dakar --fuseau-source Africa/Dakar",
+        f"argus-df evidence analyze {CASE} E-01",
+        f"argus-df evidence recover {CASE} E-01",
+        f"argus-df timeline build {CASE} --tz Africa/Dakar --fuseau-source Africa/Dakar",
     ]
     assert steps[0]["parametres"]["SHA-256 de l'image"] == image_sha
     assert steps[0]["parametres"]["The Sleuth Kit"] == tools["The Sleuth Kit"]
@@ -135,7 +135,7 @@ def test_report_content_covers_ef50_and_ef52(workspace, fat16, tmp_path):
     for needle in (
         "Rapport d'expertise numérique", CASE, "1. Preuves et empreintes", "2. Outils et versions", "3. Résultats",
         "4. Limites et erreurs de lecture", "5. Paramètres de reproduction", "6. Opérations issues du journal d'audit",
-        image_sha, "/_ECRET.DOC", "Aucune erreur de lecture.", f"argus evidence recover {CASE} E-01",
+        image_sha, "/_ECRET.DOC", "Aucune erreur de lecture.", f"argus-df evidence recover {CASE} E-01",
         "page 1 sur", "report.generate",
     ):
         assert needle in text, needle

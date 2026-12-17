@@ -134,7 +134,7 @@ def build(
             })  # fmt: skip
         if not sources:
             raise NotFound(
-                f"Aucune preuve analysée dans le dossier {case.number} : lancez « argus evidence analyze »."
+                f"Aucune preuve analysée dans le dossier {case.number} : lancez « argus-df evidence analyze »."
             )
         events.sort(key=_sort_key)
         run = Timeline(
@@ -192,7 +192,7 @@ def latest_timeline(db: Session, case: Case) -> Timeline:
         select(Timeline).where(Timeline.case_id == case.id, Timeline.status == "terminee").order_by(Timeline.id.desc()).limit(1)
     )
     if run is None:
-        raise NotFound(f"Pas encore de chronologie pour {case.number} : lancez « argus timeline build ».")
+        raise NotFound(f"Pas encore de chronologie pour {case.number} : lancez « argus-df timeline build ».")
     return run
 
 

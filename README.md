@@ -1,6 +1,8 @@
-# ARGUS
+# ARGUS DF
 
-Démonstrateur d'une plateforme d'investigation numérique : dossiers d'enquête,
+**100 Eyes. One Truth.**
+
+ARGUS DF (Digital Forensics) est le démonstrateur d'une plateforme d'investigation numérique : dossiers d'enquête,
 preuves avec chaîne de conservation, analyse disque, récupération, chronologie
 et rapports, sous Windows et Linux.
 
@@ -9,7 +11,7 @@ et rapports, sous Windows et Linux.
 ```
 uv sync
 uv run pytest -v -rs
-uv run argus gui        # interface graphique
+uv run argus-df gui        # interface graphique
 ```
 
 Les images de test ne sont pas versionnées. L'image FAT16 est régénérée à
@@ -34,5 +36,5 @@ indiquée.
 - Phase 4 — chronologie (UTC, fuseau déclaré, filtres, export CSV) : [docs/phase4.md](docs/phase4.md).
 - Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
 - Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).
-- Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR : [docs/distribution.md](docs/distribution.md).
+- Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR ; nom ARGUS DF et commande `argus-df` : [docs/distribution.md](docs/distribution.md).
 - Validation de la récupération sur 10 images NIST CFReDS (réussites, 4 faux intacts trouvés puis corrigés, écarts, limites) : [docs/validation-recuperation.md](docs/validation-recuperation.md).

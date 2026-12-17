@@ -17,9 +17,9 @@ Exécution : <https://github.com/zedexfasho/argus/actions/runs/47599395712>.
 Commandes :
 
 ```
-argus timeline build <dossier> --tz Africa/Dakar [--fuseau-source Europe/Paris]
-argus timeline show <dossier> [--depuis …] [--jusqua …] [--type m] [--chemin "docs/*"] [--preuve E-01] [--source FN] [--supprimes] [--tz …] [--json]
-argus timeline export <dossier> --vers chronologie.csv [mêmes filtres]
+argus-df timeline build <dossier> --tz Africa/Dakar [--fuseau-source Europe/Paris]
+argus-df timeline show <dossier> [--depuis …] [--jusqua …] [--type m] [--chemin "docs/*"] [--preuve E-01] [--source FN] [--supprimes] [--tz …] [--json]
+argus-df timeline export <dossier> --vers chronologie.csv [mêmes filtres]
 ```
 
 Niveau requis : L2 Technicien forensic. Un dossier clôturé garde sa chronologie consultable et exportable, mais on ne peut plus la reconstruire.
@@ -60,7 +60,7 @@ Le format d'export de l'analyse passe en `argus-analyse-v3` (dates `$FILE_NAME`,
 
 ## Limites connues
 
-- **Corbeille** : les dates de mise à la corbeille proviennent de la récupération (phase 3). Si `argus evidence recover` n'a pas été lancé, elles sont absentes, et `timeline build` le signale.
+- **Corbeille** : les dates de mise à la corbeille proviennent de la récupération (phase 3). Si `argus-df evidence recover` n'a pas été lancé, elles sont absentes, et `timeline build` le signale.
 - **Ancienne analyse FAT** : une analyse antérieure à la phase 4 a converti l'heure FAT avec le fuseau du poste d'alors. Sur un poste en UTC (cas du Sénégal), la valeur est juste. Sinon, il faut relancer l'analyse.
 - **Heure d'été de l'appareil** : pour une heure FAT ambiguë, l'appareil n'a pas enregistré le décalage qu'il appliquait. ARGUS retient le premier et le dit.
 - **exFAT** : le format prévoit un décalage UTC par entrée, que TSK 4.15 ne lit pas. ARGUS ne l'exploite pas non plus et s'en remet au fuseau déclaré.

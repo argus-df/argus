@@ -74,7 +74,7 @@ def metadata_rows(info: analysis.FileInfo) -> list[tuple[str, str]]:
             ("Récupération : SHA-256", s.sha256 or "—"),
         ]  # fmt: skip
     elif f.deleted:
-        rows.append(("Récupération", "non lancée (argus evidence recover)"))
+        rows.append(("Récupération", "non lancée (argus-df evidence recover)"))
     return rows
 
 
