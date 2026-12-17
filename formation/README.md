@@ -42,4 +42,11 @@ automatiquement.
   son image, et l'empreinte attendue est celle de l'image remise.
 - **Porte dérobée simulée.** Celle de l'exercice 3 n'exécute rien. Un vrai échantillon serait
   mis en quarantaine par les antivirus des candidats (c'est arrivé en écrivant ce scénario).
+- **Pièges d'honnêteté sur formats à somme de contrôle seulement.** Le premier corrigé de
+  l'exercice 2 a échoué : un PDF dont 4 Kio avaient été mis à zéro dans un flux de données était
+  classé « intact, confiance moyenne » par ARGUS DF. C'est la limite documentée de ce niveau de
+  confiance (structure contrôlée, pas le contenu des flux). Un candidat qui suit l'outil ne doit
+  pas être éliminé pour cela : le fichier écrasé est désormais un document Office (sommes CRC).
+  La leçon elle-même, « confiance moyenne ne veut pas dire contenu vérifié », est un bon sujet de
+  question ouverte (bloc C6) pour une prochaine version.
 - **Pas encore relu** par un expert forensic : c'est le critère de passage de l'étape 1.

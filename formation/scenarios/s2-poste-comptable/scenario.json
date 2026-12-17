@@ -45,9 +45,9 @@
      "mtime": "2026-04-02T23:30:00Z",
      "contenu": {"type": "docx", "paragraphes": ["Brouillon", "Delta Services Conseil", "Prestation de conseil : 9 800 000 FCFA"],
                  "remplissage": 16000}},
-    {"chemin": "Users/amadou/Documents/Comptabilite/rapprochement_mars.pdf", "sort": "ecrase",
+    {"chemin": "Users/amadou/Documents/Comptabilite/rapprochement_mars.docx", "sort": "ecrase",
      "mtime": "2026-04-01T09:00:00Z",
-     "contenu": {"type": "pdf", "titre": "Rapprochement bancaire - mars 2026", "lignes": ["Écart non justifié : 9 800 000 FCFA"],
+     "contenu": {"type": "docx", "paragraphes": ["Rapprochement bancaire - mars 2026", "Écart non justifié : 9 800 000 FCFA"],
                  "remplissage": 24000}}
   ],
   "flux": [
