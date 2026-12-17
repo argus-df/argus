@@ -26,6 +26,7 @@ from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.forensics import timeline as tl
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
+from argus.services import exercise as exercise_service
 from argus.services import recovery as recovery_service
 from argus.services import report as report_service
 from argus.services import timeline as timeline_service
@@ -43,6 +44,8 @@ app.add_typer(evidence_app, name="evidence")
 app.add_typer(audit_app, name="audit")
 app.add_typer(timeline_app, name="timeline")
 app.add_typer(report_app, name="report")
+exercise_app = typer.Typer(help="Formation : exercices, dépôt des réponses et correction.", no_args_is_help=True)
+app.add_typer(exercise_app, name="exercice")
 
 console = Console(highlight=False)
 _paths: Paths | None = None
@@ -967,6 +970,92 @@ def audit_log(
             str(r["seq"]), r["ts"][:19], r["actor"], r["case"] or "-", r["action"], r["outcome"], r["detail"]
         )
     console.print(table)
+
+
+# --- Formation : mode exercice (EF-71, EF-75) ---------------------------------
+
+
+@exercise_app.command("ouvrir")
+@handle_errors
+def exercise_open(
+    paquet: Annotated[Path, typer.Argument(help="Dossier du paquet d'exercice.")],
+    modele: Annotated[Path | None, typer.Option(help="Écrire ici le modèle du fichier de réponses.")] = None,
+) -> None:
+    """Contrôle le paquet (empreintes de chaque fichier) et présente l'exercice."""
+    with open_db() as db:
+        p = exercise_service.open_exercise(db, current_actor(db), paquet)
+    s, d = p.scenario, p.scenario["dossier"]
+    console.print(f"[bold]Exercice {s['niveau']} : {s['titre']}[/bold]  ({s['id']})")
+    console.print(f"Dossier {d['numero']} · {d['intitule']} · scellé {d['scelle']}")
+    console.print(f"Blocs évalués : {', '.join(s['blocs'])} · durée conseillée : {s.get('duree_conseillee_h', '?')} h")
+    console.print(f"Énoncé : {p.enonce}")
+    for image in p.images:
+        console.print(f"Image remise : {image}")
+    console.print(f"Paquet intact (SHA-256 du manifeste {p.sha256}).")
+    if modele is not None:
+        from argus.formation import paquet as paquet_mod
+
+        modele.write_text(json.dumps(paquet_mod.modele_reponses(s), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        console.print(f"Modèle de réponses écrit : {modele}")
+
+
+@exercise_app.command("soumettre")
+@handle_errors
+def exercise_submit(
+    paquet: Annotated[Path, typer.Argument(help="Dossier du paquet d'exercice.")],
+    reponses: Annotated[Path, typer.Argument(help="Fichier de réponses (JSON).")],
+) -> None:
+    """Dépose les réponses : une copie est gardée et son empreinte inscrite au journal."""
+    with open_db() as db:
+        sub = exercise_service.submit(db, current_actor(db), paths(), paquet, reponses)
+    console.print(f"[green]Soumission {sub.number} de l'exercice {sub.scenario} scellée.[/green]")
+    console.print(f"SHA-256 : {sub.sha256}")
+    if sub.unanswered:
+        console.print(f"[yellow]Sans réponse : {', '.join(sub.unanswered)}[/yellow]")
+
+
+@exercise_app.command("corriger")
+@handle_errors
+def exercise_grade(
+    paquet: Annotated[Path, typer.Argument(help="Dossier du paquet d'exercice.")],
+    soumission: Annotated[int | None, typer.Option(help="Numéro de la soumission (par défaut la dernière).")] = None,
+    notes: Annotated[Path | None, typer.Option(help="Notes du correcteur, JSON {question: points}.")] = None,
+    vers: Annotated[Path | None, typer.Option(help="Écrire le document de correction (JSON) dans ce fichier.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Corrige une soumission avec la clé du formateur : résultat par bloc, écarts expliqués."""
+    human = None
+    if notes is not None:
+        try:
+            human = json.loads(notes.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValidationError(f"Notes du correcteur illisibles : {exc}") from None
+    key = secret("Clé de correction")
+    with open_db() as db:
+        c = exercise_service.grade(db, current_actor(db), paths(), paquet, key, soumission, human)
+    if vers is not None:
+        with open(vers, "w", encoding="utf-8", newline="\n") as f:
+            f.write(c.to_json())
+    if as_json:
+        return emit_json(c.document)
+    doc = c.document
+    console.print(f"[bold]{doc['titre']}[/bold] : soumission {c.submission.number} (SHA-256 {c.submission.sha256[:16]}…)")
+    table = Table("Bloc", "Obtenus", "Points", "Taux", "En attente", "Bloc validé")
+    for bloc, b in doc["blocs"].items():
+        ok = {True: "[green]oui[/green]", False: "[red]non[/red]", None: "[yellow]selon le rapport[/yellow]"}[b["valide"]]
+        table.add_row(bloc, f"{b['obtenus']:g}", f"{b['points']:g}", f"{b['taux']:.0%}", f"{b['en_attente']:g}", ok)
+    console.print(table)
+    marks = {"juste": "[green]juste[/green]", "a_corriger": "[yellow]au correcteur[/yellow]"}
+    for q in doc["questions"]:
+        mark = marks.get(q["statut"], f"[red]{q['statut']}[/red]")
+        obtenus = "-" if q["obtenus"] is None else f"{q['obtenus']:g}"
+        console.print(f"  {q['question']} {q['bloc']} {mark} {obtenus}/{q['points']:g}  {q['detail']}")
+    for e in doc["eliminatoires"]:
+        console.print(f"[red]Éliminatoire : {e}[/red]")
+    labels = {"reussite": "[green]RÉUSSITE[/green]", "echec": "[red]ÉCHEC[/red]",
+              "echec_eliminatoire": "[red]ÉCHEC (faute éliminatoire)[/red]",
+              "en_attente_correction_humaine": "[yellow]En attente de la correction humaine (rapport)[/yellow]"}  # fmt: skip
+    console.print(f"Verdict : {labels.get(doc['verdict'], doc['verdict'])} · {doc['total']['obtenus']:g}/{doc['total']['points']:g} points")
 
 
 if __name__ == "__main__":

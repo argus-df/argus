@@ -124,6 +124,9 @@ class Bilan:
         for b in out.values():
             b["obtenus"] = round(b["obtenus"], 2)
             b["taux"] = round(b["obtenus"] / b["points"], 3) if b["points"] else None
+            # Validé (True), manqué quoi que donne le correcteur (False), ou suspendu à sa note (None).
+            seuil = self.seuil * b["points"]
+            b["valide"] = True if b["obtenus"] >= seuil else (False if b["obtenus"] + b["en_attente"] < seuil else None)
         return dict(sorted(out.items()))
 
     @property

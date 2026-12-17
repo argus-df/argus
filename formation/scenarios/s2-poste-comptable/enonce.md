@@ -20,7 +20,7 @@ fichier a changé, pas qui l'a changé : votre rapport doit tenir cette distinct
 1. Travaillez avec ARGUS DF sur un poste hors ligne. Les autres outils sont permis (The Sleuth Kit notamment) ; citez-les dans le rapport.
 2. Créez le dossier CASE-2026-102 et enregistrez l'image sous le scellé S-102 avant toute analyse.
 3. Ne modifiez jamais l'image remise : son empreinte est vérifiée à la correction.
-4. Répondez aux questions dans `reponses.json` (modèle ci-dessous), en reprenant les chemins tels qu'ARGUS DF les affiche, sans « / » initial.
+4. Répondez aux questions dans `reponses.json` (modèle ci-dessous, ou `argus-df exercice ouvrir <paquet> --modele reponses.json`), en reprenant les chemins tels qu'ARGUS DF les affiche, sans « / » initial. Déposez-les avec `argus-df exercice soumettre <paquet> reponses.json` : le dépôt est scellé au journal et ne se modifie plus. Le formateur vous remet ensuite la clé de correction : `argus-df exercice corriger <paquet>`.
 5. Produisez le rapport signé du dossier avec ARGUS DF et rendez-le avec votre journal d'audit.
 
 ## Questions

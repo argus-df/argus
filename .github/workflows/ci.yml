@@ -211,6 +211,22 @@ jobs:
             uv run python scripts/corrige_scenario.py "$s" "$RUNNER_TEMP/formation/$(basename "$s")" || rc=1
           done
           exit $rc
+      - name: Paquets d'exercice (vérité terrain chiffrée, EF-70)
+        run: |
+          for s in formation/scenarios/*/; do
+            uv run python scripts/make_scenario.py paquet "$s" "$RUNNER_TEMP/formation/$(basename "$s")"
+          done
+      - name: Mode exercice de bout en bout par la CLI, correction de référence (Ubuntu)
+        run: uv run python scripts/exercice_bout_en_bout.py "$RUNNER_TEMP/formation" --produire
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          # Paquets et clés de correction des exercices d'entraînement, publics par construction.
+          name: formation-paquets
+          path: |
+            ${{ runner.temp }}/formation/*/paquet/
+            ${{ runner.temp }}/formation/*/cle-de-correction.txt
+            ${{ runner.temp }}/formation/*/corrige/reponses.json
+            ${{ runner.temp }}/formation/*/correction-attendue.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -222,11 +238,31 @@ jobs:
             ${{ runner.temp }}/formation/*/corrige/
             ${{ runner.temp }}/formation/s1-cle-usb/remise/
 
+  formation-windows:
+    # Étape 2 de la formation : les paquets construits sous Linux se corrigent sous Windows,
+    # par la CLI, avec un document de correction identique octet pour octet (EF-75).
+    name: Formation, correction sous Windows
+    needs: formation
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: formation-paquets
+          path: formation-paquets
+      - name: Mode exercice de bout en bout, comparé à la correction sous Ubuntu
+        run: uv run python scripts/exercice_bout_en_bout.py formation-paquets --comparer
+
   kali:
     # Kali Linux, cible prioritaire : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
     # compte ordinaire (« kali »), comme sur un poste Kali, et non sous root.
     name: Kali Linux (kali-rolling)
-    needs: [reference-images, executables]
+    needs: [reference-images, executables, formation]
     runs-on: ubuntu-latest
     container: kalilinux/kali-rolling
     defaults:
@@ -284,7 +320,12 @@ jobs:
         with:
           path: src-argus/nist-images
           key: nist-dfr-${{ hashFiles('src-argus/validation/nist-dfr/images.json') }}
-      - run: chown -R kali:kali src-argus archive kali-releve
+      - name: Paquets d'exercice construits par le job « Formation »
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: formation-paquets
+          path: formation-paquets
+      - run: chown -R kali:kali src-argus archive kali-releve formation-paquets
       - name: Bibliothèques système manquantes (Qt et exécutable), relevé sans échec
         run: |
           $AS_KALI bash -c 'cd src-argus && uv sync -q'
@@ -307,6 +348,9 @@ jobs:
           $AS_KALI bash -c 'sha256sum -c argus-df-*-linux-x64.tar.gz.sha256 && tar -xzf argus-df-*-linux-x64.tar.gz'
           cd ../src-argus
           $AS_KALI bash -c 'uv run python scripts/smoke_dist.py ../archive/argus-df tests/data/disks/disk-mbr.E01' | tee ../kali-releve/executable.txt
+      - name: Mode exercice sur Kali, comparé à la correction sous Ubuntu
+        working-directory: src-argus
+        run: $AS_KALI bash -c 'uv run python scripts/exercice_bout_en_bout.py ../formation-paquets --comparer' | tee ../kali-releve/exercice.txt
       - name: Validation NIST sur Kali
         working-directory: src-argus
         run: $AS_KALI bash -c 'uv run python scripts/validate_nist_dfr.py --images nist-images --telecharger --sortie ../kali-releve/nist --reference validation/nist-dfr/resultats-reference.json'

@@ -91,6 +91,11 @@ GLOBAL_ACTIONS: dict[str, int] = {
     "audit.seal": Level.EXPERT,
     # Vérifier un rapport (fichiers, signature, journal) : à la portée de tout compte, comme le journal.
     "report.verify": Level.OPERATEUR,
+    # Formation : ouvrir un exercice, déposer ses réponses, les faire corriger (la clé du formateur
+    # protège la vérité terrain, pas le niveau du compte).
+    "exercise.open": Level.OPERATEUR,
+    "exercise.submit": Level.OPERATEUR,
+    "exercise.grade": Level.OPERATEUR,
 }
 
 UNKNOWN_CASE = "Dossier inconnu ou non autorisé."

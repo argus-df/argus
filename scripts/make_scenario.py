@@ -4,6 +4,8 @@
     uv run --with pillow --no-project python scripts/make_scenario.py contenus formation/scenarios/<id> <sortie>
     # 2. image et vérité terrain (Linux, root : partitions, montages en boucle ; outils TSK)
     sudo TSK_PREFIX=/opt/tsk python3 scripts/make_scenario.py image formation/scenarios/<id> <sortie>
+    # 3. paquet d'exercice remis au candidat, et clé de correction gardée par le formateur (EF-70)
+    uv run python scripts/make_scenario.py paquet formation/scenarios/<id> <sortie>
 
 Le scénario (scenario.json) décrit le disque, les fichiers, leur date de modification et leur
 sort : « conserve », « supprime » (blocs laissés libres et intacts) ou « ecrase » (supprimé,
@@ -23,6 +25,8 @@ Sortie :
     <sortie>/<id>.raw              l'image brute
     <sortie>/verite-terrain.json   réponses attendues ; à ne jamais remettre au candidat
     <sortie>/tsk/                  sorties de mmls, fsstat, fls, icat
+    <sortie>/paquet/               paquet d'exercice : énoncé, image, vérité terrain chiffrée
+    <sortie>/cle-de-correction.txt clé du paquet ; à garder par le formateur, hors du paquet
 """
 
 from __future__ import annotations
@@ -578,14 +582,29 @@ def reponse_attendue(q: dict, scenario: dict, manifest: dict, refs: dict, verite
     raise ValueError(f"clé inconnue : {nom}")
 
 
+def etape_paquet(scenario: dict, sdir: Path, out: Path) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from argus.formation import paquet
+
+    verite = json.loads((out / "verite-terrain.json").read_text(encoding="utf-8"))
+    remise = sorted((out / "remise").iterdir())
+    cle = paquet.nouvelle_cle()
+    m = paquet.empaqueter(scenario, verite, sdir / "enonce.md", remise, out / "paquet", cle)
+    (out / "cle-de-correction.txt").write_text(paquet.cle_en_texte(cle) + "\n", encoding="utf-8")
+    print(f"Paquet {scenario['id']} : {len(m['fichiers'])} fichier(s), vérité terrain chiffrée ; clé dans cle-de-correction.txt")
+
+
 def main() -> None:
-    if len(sys.argv) != 4 or sys.argv[1] not in ("contenus", "image"):
+    if len(sys.argv) != 4 or sys.argv[1] not in ("contenus", "image", "paquet"):
         raise SystemExit(__doc__)
     scenario = json.loads((Path(sys.argv[2]) / "scenario.json").read_text(encoding="utf-8"))
     out = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     if sys.argv[1] == "contenus":
         etape_contenus(scenario, out)
+        return
+    if sys.argv[1] == "paquet":
+        etape_paquet(scenario, Path(sys.argv[2]), out)
         return
     if os.environ.get("TSK_PREFIX"):
         os.environ["PATH"] = f"{os.environ['TSK_PREFIX']}/bin:{os.environ['PATH']}"
