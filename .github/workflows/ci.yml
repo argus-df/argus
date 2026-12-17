@@ -216,9 +216,9 @@ jobs:
           tar -xzf archive/argus-df-*-linux-x64.tar.gz -C archive
           {
             echo "== Qt de PySide6 (installation uv)"
-            find src-argus/.venv -path '*PySide6/Qt/*' \( -name '*.so*' \) -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u
+            find src-argus/.venv -path '*PySide6/Qt/*' \( -name '*.so*' \) -type f -exec ldd {} \; 2>/dev/null | { grep 'not found' || echo '(aucune)'; } | sort -u
             echo "== Exécutable PyInstaller"
-            find archive/argus-df -name '*.so*' -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u
+            find archive/argus-df -name '*.so*' -type f -exec ldd {} \; 2>/dev/null | { grep 'not found' || echo '(aucune)'; } | sort -u
             echo "== fin"
           } | tee kali-releve/bibliotheques-manquantes.txt
           rm -rf archive/argus-df
