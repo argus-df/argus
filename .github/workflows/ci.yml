@@ -170,6 +170,58 @@ jobs:
           path: resultats-nist/
           if-no-files-found: warn
 
+  formation:
+    # Scénarios d'exercice de la formation : image, vérité terrain confrontée à The Sleuth Kit,
+    # puis corrigé de référence résolu avec ARGUS DF et noté comme une copie de candidat.
+    name: Formation, scénarios d'exercice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - name: Version de TSK embarquée par pytsk3
+        id: tsk
+        run: echo "version=$(uv run python -c 'import pytsk3; print(pytsk3.TSK_VERSION_STR)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/../tsk
+          key: tsk-${{ steps.tsk.outputs.version }}-${{ runner.os }}-v1
+      - name: Outils TSK de référence (même version)
+        run: bash scripts/build_sleuthkit.sh ${{ steps.tsk.outputs.version }} ${{ github.workspace }}/../tsk
+      - name: Outils de création des systèmes de fichiers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ntfs-3g dosfstools e2fsprogs fdisk ewf-tools >/dev/null
+      - name: Images et vérités terrain
+        run: |
+          for s in formation/scenarios/*/; do
+            id=$(basename "$s")
+            echo "::group::$id"
+            uv run --with pillow --no-project python scripts/make_scenario.py contenus "$s" "$RUNNER_TEMP/formation/$id"
+            sudo TSK_PREFIX="${{ github.workspace }}/../tsk" python3 scripts/make_scenario.py image "$s" "$RUNNER_TEMP/formation/$id"
+            echo "::endgroup::"
+          done
+      - name: Corrigés de référence (ARGUS DF)
+        run: |
+          rc=0
+          for s in formation/scenarios/*/; do
+            uv run python scripts/corrige_scenario.py "$s" "$RUNNER_TEMP/formation/$(basename "$s")" || rc=1
+          done
+          exit $rc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: formation-scenarios
+          path: |
+            ${{ runner.temp }}/formation/*/verite-terrain.json
+            ${{ runner.temp }}/formation/*/contenus.json
+            ${{ runner.temp }}/formation/*/tsk/
+            ${{ runner.temp }}/formation/*/corrige/
+            ${{ runner.temp }}/formation/s1-cle-usb/remise/
+
   kali:
     # Kali Linux, cible prioritaire : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
     # compte ordinaire (« kali »), comme sur un poste Kali, et non sous root.

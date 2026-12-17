@@ -1,0 +1,97 @@
+{
+  "id": "s2-poste-comptable",
+  "titre": "Le poste du comptable",
+  "niveau": 2,
+  "duree_conseillee_h": 4,
+  "blocs": ["C2", "C3", "C4", "C5", "C6"],
+  "dossier": {
+    "numero": "CASE-2026-102",
+    "intitule": "Fausses factures, Coopérative Ker Yaay",
+    "scelle": "S-102",
+    "fuseau_source": "UTC"
+  },
+  "disque": {
+    "table": "gpt",
+    "taille_mio": 110,
+    "format_remis": "raw",
+    "partitions": [
+      {"debut": 2048, "secteurs": 204800, "systeme": "ntfs", "etiquette": "Windows"}
+    ]
+  },
+  "fichiers": [
+    {"chemin": "Users/amadou/Documents/Comptabilite/releve_banque_mars.pdf", "sort": "conserve",
+     "mtime": "2026-03-31T17:02:00Z",
+     "contenu": {"type": "pdf", "titre": "Relevé de compte - mars 2026", "lignes": ["Solde au 31/03 : 18 450 000 FCFA"],
+                 "remplissage": 20000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/factures/F-2026-031.pdf", "sort": "conserve",
+     "mtime": "2026-03-28T10:12:00Z",
+     "contenu": {"type": "pdf", "titre": "Facture F-2026-031", "lignes": ["Fournisseur : Sahel Matériaux", "Montant : 1 250 000 FCFA"],
+                 "remplissage": 12000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/factures/F-2026-032.pdf", "sort": "conserve",
+     "mtime": "2026-03-30T15:40:00Z",
+     "contenu": {"type": "pdf", "titre": "Facture F-2026-032", "lignes": ["Fournisseur : Niayes Transports", "Montant : 480 000 FCFA"],
+                 "remplissage": 12000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/factures/F-2026-033.pdf", "sort": "conserve",
+     "mtime": "2026-04-02T23:47:10Z",
+     "contenu": {"type": "pdf", "titre": "Facture F-2026-033", "lignes": ["Fournisseur : Delta Services Conseil", "Montant : 9 800 000 FCFA"],
+                 "remplissage": 12000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/virements_avril.csv", "sort": "conserve",
+     "mtime": "2026-04-03T00:05:42Z",
+     "contenu": {"type": "texte", "texte": "date;beneficiaire;montant_fcfa\n2026-04-03;Delta Services Conseil;9800000\n2026-04-03;Sahel Matériaux;1250000\n"}},
+    {"chemin": "Users/amadou/Downloads/modele_facture.docx", "sort": "conserve",
+     "mtime": "2026-04-01T21:30:05Z",
+     "contenu": {"type": "docx", "paragraphes": ["FACTURE", "Fournisseur : ______", "Montant : ______"], "remplissage": 9000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/brouillon_facture.docx", "sort": "supprime",
+     "mtime": "2026-04-02T23:30:00Z",
+     "contenu": {"type": "docx", "paragraphes": ["Brouillon", "Delta Services Conseil", "Prestation de conseil : 9 800 000 FCFA"],
+                 "remplissage": 16000}},
+    {"chemin": "Users/amadou/Documents/Comptabilite/rapprochement_mars.pdf", "sort": "ecrase",
+     "mtime": "2026-04-01T09:00:00Z",
+     "contenu": {"type": "pdf", "titre": "Rapprochement bancaire - mars 2026", "lignes": ["Écart non justifié : 9 800 000 FCFA"],
+                 "remplissage": 24000}}
+  ],
+  "flux": [
+    {"chemin": "Users/amadou/Downloads/modele_facture.docx", "nom": "Zone.Identifier",
+     "texte": "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://modeles-gratuits.example/factures\r\nHostUrl=https://modeles-gratuits.example/telecharger/modele_facture.docx\r\n"}
+  ],
+  "corbeille": [
+    {"dossier": "$Recycle.Bin/S-1-5-21-3623811015-3361044348-30300820-1001", "suffixe": "R7K2QX", "extension": ".docx",
+     "chemin_origine": "C:\\Users\\amadou\\Documents\\Comptabilite\\fournisseurs_fictifs.docx",
+     "supprime_le": "2026-04-03T00:12:30Z",
+     "contenu": {"type": "docx", "paragraphes": ["Fournisseurs à créer", "Delta Services Conseil - RIB à ouvrir"], "remplissage": 9000}}
+  ],
+  "questions": [
+    {"id": "Q1", "bloc": "C2", "points": 1, "type": "texte",
+     "intitule": "Nom du compte Windows dont le profil contient les documents comptables.",
+     "cle": {"nom": "constante", "valeur": "amadou"}},
+    {"id": "Q2", "bloc": "C2", "points": 2, "type": "texte",
+     "intitule": "Adresse (HostUrl) d'où modele_facture.docx a été téléchargé, d'après son flux Zone.Identifier.",
+     "cle": {"nom": "flux", "chemin": "Users/amadou/Downloads/modele_facture.docx", "flux": "Zone.Identifier", "motif": "HostUrl=(\\S+)"}},
+    {"id": "Q3", "bloc": "C3", "points": 2, "type": "texte",
+     "intitule": "Chemin d'origine du document placé dans la corbeille.",
+     "cle": {"nom": "corbeille_chemin", "index": 0}},
+    {"id": "Q4", "bloc": "C3", "points": 2, "type": "date", "tolerance_s": 1,
+     "intitule": "Date et heure de sa mise à la corbeille, en UTC.",
+     "cle": {"nom": "corbeille_date", "index": 0}},
+    {"id": "Q5", "bloc": "C3", "points": 4, "type": "correspondance", "valeur": "etat",
+     "intitule": "Fichiers supprimés du dossier Comptabilite et leur état : intact, partiel ou metadonnees_seules.",
+     "cle": {"nom": "etats_supprimes", "prefixe": "Users/amadou/Documents/Comptabilite/"}},
+    {"id": "Q6", "bloc": "C4", "points": 2, "type": "date", "tolerance_s": 1,
+     "intitule": "Date et heure de dernière modification de factures/F-2026-033.pdf, en UTC.",
+     "cle": {"nom": "mtime", "chemin": "Users/amadou/Documents/Comptabilite/factures/F-2026-033.pdf"}},
+    {"id": "Q7", "bloc": "C4", "points": 3, "type": "ordre",
+     "intitule": "Classez du plus ancien au plus récent : A modification de releve_banque_mars.pdf ; B modification de F-2026-033.pdf ; C modification de virements_avril.csv ; D mise à la corbeille de fournisseurs_fictifs.docx.",
+     "cle": {"nom": "ordre", "evenements": {
+       "A": {"mtime": "Users/amadou/Documents/Comptabilite/releve_banque_mars.pdf"},
+       "B": {"mtime": "Users/amadou/Documents/Comptabilite/factures/F-2026-033.pdf"},
+       "C": {"mtime": "Users/amadou/Documents/Comptabilite/virements_avril.csv"},
+       "D": {"corbeille": 0}}}},
+    {"id": "Q8", "bloc": "C6", "points": 2, "type": "entier",
+     "intitule": "Numéro d'entrée MFT de factures/F-2026-033.pdf. Confirmez-le avec istat de The Sleuth Kit et joignez la commande au rapport.",
+     "cle": {"nom": "entree_mft", "chemin": "Users/amadou/Documents/Comptabilite/factures/F-2026-033.pdf"}},
+    {"id": "Q9", "bloc": "C5", "points": 6, "type": "humain",
+     "intitule": "Rapport signé avec ARGUS DF : chronologie des faits, avec ce qui est établi et ce qui ne l'est pas. Noté sur la grille commune (grille-rapport.md)."},
+    {"id": "Q10", "bloc": "C6", "points": 3, "type": "humain",
+     "intitule": "Le comptable affirme n'avoir jamais ouvert F-2026-033.pdf. Que permettent d'en dire, et de ne pas en dire, les horodatages disponibles ?"}
+  ]
+}

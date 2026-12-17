@@ -1,0 +1,73 @@
+{
+  "id": "s1-cle-usb",
+  "titre": "La clé USB du commercial",
+  "niveau": 1,
+  "duree_conseillee_h": 2,
+  "blocs": ["C1", "C2", "C3", "C5"],
+  "dossier": {
+    "numero": "CASE-2026-101",
+    "intitule": "Soustraction de fichiers clients, Transports Kéba SARL",
+    "scelle": "S-101",
+    "fuseau_source": "UTC"
+  },
+  "disque": {
+    "table": "mbr",
+    "taille_mio": 72,
+    "format_remis": "e01",
+    "partitions": [
+      {"debut": 2048, "secteurs": 131072, "systeme": "fat32", "etiquette": "KEBA-USB"}
+    ]
+  },
+  "fichiers": [
+    {"chemin": "Documents/rapport_activite_2026.pdf", "sort": "conserve", "mtime": "2026-04-10T09:15:00Z",
+     "contenu": {"type": "pdf", "titre": "Transports Kéba SARL - Rapport d'activité 2026",
+                 "lignes": ["Premier trimestre : 1 240 livraisons.", "Chiffre d'affaires en hausse de 8 %."],
+                 "remplissage": 24000}},
+    {"chemin": "Documents/notes_reunion.txt", "sort": "conserve", "mtime": "2026-04-14T16:40:00Z",
+     "contenu": {"type": "texte", "texte": "Réunion commerciale du 14 avril\n- relancer les clients de Thiès\n- nouveau tarif au 1er mai\n"}},
+    {"chemin": "Photos/entrepot_01.jpg", "sort": "conserve", "mtime": "2026-04-08T11:20:31Z",
+     "contenu": {"type": "jpeg", "largeur": 320, "hauteur": 240,
+                 "exif": {"make": "Canon", "model": "Canon EOS 250D", "datetime_original": "2026:04:08 11:20:31"}}},
+    {"chemin": "Musique/playlist.mp3", "sort": "conserve", "mtime": "2026-04-15T18:02:12Z",
+     "trompeur": true,
+     "contenu": {"type": "zip", "fichiers": {
+       "clients.csv": {"type": "csv_clients", "lignes": 60},
+       "tarifs.txt": {"type": "texte", "texte": "Tarifs négociés 2026 : voir contrats.\n"}}}},
+    {"chemin": "clients_2026.csv", "sort": "supprime", "mtime": "2026-04-15T17:55:00Z",
+     "contenu": {"type": "csv_clients", "lignes": 240}},
+    {"chemin": "Documents/contrats_signes.pdf", "sort": "supprime", "mtime": "2026-04-12T10:05:00Z",
+     "contenu": {"type": "pdf", "titre": "Contrats clients signés - confidentiel",
+                 "lignes": ["Contrat-cadre n° 2026-17", "Contrat-cadre n° 2026-18"], "remplissage": 30000}},
+    {"chemin": "Documents/tarifs_confidentiels.docx", "sort": "ecrase", "mtime": "2026-04-13T08:30:00Z",
+     "contenu": {"type": "docx", "paragraphes": ["Grille tarifaire confidentielle", "Remise maximale : 12 %"],
+                 "remplissage": 30000}}
+  ],
+  "questions": [
+    {"id": "Q1", "bloc": "C1", "points": 2, "type": "sha256",
+     "intitule": "SHA-256 du fichier E01 remis, tel que vous l'enregistrez comme preuve.",
+     "cle": {"nom": "fichier_remis_sha256"}},
+    {"id": "Q2", "bloc": "C1", "points": 2, "type": "texte",
+     "intitule": "MD5 du support d'origine, inscrit dans le conteneur E01 par l'outil d'acquisition. En quoi diffère-t-il de l'empreinte de la question 1 ? (explication à porter au rapport)",
+     "cle": {"nom": "e01_md5_support"}},
+    {"id": "Q3", "bloc": "C2", "points": 1, "type": "texte",
+     "intitule": "Système de fichiers de la partition.",
+     "cle": {"nom": "systeme", "partition": 0}},
+    {"id": "Q4", "bloc": "C2", "points": 1, "type": "entier",
+     "intitule": "Secteur de début de la partition.",
+     "cle": {"nom": "debut_partition", "partition": 0}},
+    {"id": "Q5", "bloc": "C2", "points": 2, "type": "correspondance", "valeur": "texte",
+     "intitule": "Fichiers présents dont l'extension ne correspond pas au contenu : chemin et type réel.",
+     "cle": {"nom": "extension_trompeuse"}},
+    {"id": "Q6", "bloc": "C2", "points": 1, "type": "texte",
+     "intitule": "Modèle de l'appareil qui a pris Photos/entrepot_01.jpg (EXIF).",
+     "cle": {"nom": "exif", "chemin": "Photos/entrepot_01.jpg", "champ": "model"}},
+    {"id": "Q7", "bloc": "C3", "points": 4, "type": "correspondance", "valeur": "etat",
+     "intitule": "Fichiers supprimés retrouvés et leur état : intact, partiel ou metadonnees_seules.",
+     "cle": {"nom": "etats_supprimes"}},
+    {"id": "Q8", "bloc": "C3", "points": 2, "type": "correspondance", "valeur": "sha256",
+     "intitule": "SHA-256 du contenu de chaque fichier supprimé que vous déclarez intact.",
+     "cle": {"nom": "sha256_intacts"}},
+    {"id": "Q9", "bloc": "C5", "points": 6, "type": "humain",
+     "intitule": "Rapport signé avec ARGUS DF, noté sur la grille commune (grille-rapport.md)."}
+  ]
+}
