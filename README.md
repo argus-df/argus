@@ -37,4 +37,5 @@ indiquée.
 - Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
 - Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).
 - Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR ; nom ARGUS DF et commande `argus-df` : [docs/distribution.md](docs/distribution.md).
+- Kali Linux 2026.4 — tests, exécutable et validation NIST vérifiés en CI dans le conteneur officiel, sous un compte ordinaire : [docs/kali.md](docs/kali.md).
 - Validation de la récupération sur 10 images NIST CFReDS (réussites, 4 faux intacts trouvés puis corrigés, écarts, limites) : [docs/validation-recuperation.md](docs/validation-recuperation.md).
