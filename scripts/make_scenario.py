@@ -7,6 +7,14 @@
     # 3. paquet d'exercice remis au candidat, et clé de correction gardée par le formateur (EF-70)
     uv run python scripts/make_scenario.py paquet formation/scenarios/<id> <sortie>
 
+Sujet d'examen (EF-72, EF-73) : une variante par candidat, tirée d'un secret du formateur.
+
+    uv run python scripts/make_scenario.py secret <fichier du secret>          # une fois par session
+    uv run python scripts/make_scenario.py variante formation/scenarios/<id> <sortie>/sujet \
+        --secret <fichier du secret> --candidat C-2026-001
+    # puis contenus, image et paquet sur <sortie>/sujet, comme pour un scénario :
+    uv run python scripts/make_scenario.py paquet <sortie>/sujet <sortie> --examen C-2026-001 --duree-min 480
+
 Le scénario (scenario.json) décrit le disque, les fichiers, leur date de modification et leur
 sort : « conserve », « supprime » (blocs laissés libres et intacts) ou « ecrase » (supprimé,
 puis 4 Kio de son contenu mis à zéro directement dans la partition). Comme
@@ -27,10 +35,13 @@ Sortie :
     <sortie>/tsk/                  sorties de mmls, fsstat, fls, icat
     <sortie>/paquet/               paquet d'exercice : énoncé, image, vérité terrain chiffrée
     <sortie>/cle-de-correction.txt clé du paquet ; à garder par le formateur, hors du paquet
+    <sortie>/sujet/                scénario et énoncé d'une variante (étape « variante ») ; la
+                                   variante est un scénario : elle trahit les réponses
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
@@ -235,13 +246,18 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def graine_contenus(scenario: dict) -> str:
+    """Graine des octets générés : l'identifiant du scénario, ou celle de la variante."""
+    return scenario.get("graine_contenus", scenario["id"])
+
+
 def etape_contenus(scenario: dict, out: Path) -> None:
     base = out / "contenus"
     if base.exists():
         shutil.rmtree(base)
     manifest = {"fichiers": {}, "corbeille": []}
     for f in scenario["fichiers"]:
-        data = generer(f"{scenario['id']}/{f['chemin']}", f["contenu"])
+        data = generer(f"{graine_contenus(scenario)}/{f['chemin']}", f["contenu"])
         if f["sort"] == "ecrase":
             off, size = EFFACEMENT
             assert len(data) >= off + size + 512, f"{f['chemin']} : trop petit pour être écrasé"
@@ -253,7 +269,7 @@ def etape_contenus(scenario: dict, out: Path) -> None:
             entry["zip_noms"] = sorted(f["contenu"]["fichiers"])
         manifest["fichiers"][f["chemin"]] = entry
     for i, c in enumerate(scenario.get("corbeille", [])):
-        data = generer(f"{scenario['id']}/corbeille/{i}", c["contenu"])
+        data = generer(f"{graine_contenus(scenario)}/corbeille/{i}", c["contenu"])
         (base / "corbeille").mkdir(parents=True, exist_ok=True)
         (base / "corbeille" / f"{i}.bin").write_bytes(data)
         manifest["corbeille"].append({"sha256": sha256(data), "taille": len(data)})
@@ -582,29 +598,102 @@ def reponse_attendue(q: dict, scenario: dict, manifest: dict, refs: dict, verite
     raise ValueError(f"clé inconnue : {nom}")
 
 
-def etape_paquet(scenario: dict, sdir: Path, out: Path) -> None:
+ENCART_EXAMEN = """> **Sujet d'examen du candidat {candidat}** · variante {variante} · durée {duree_min} min.
+>
+> 1. Ouvrez la session : `argus-df examen commencer <sujet>`. Transmettez au surveillant le code
+>    de début qui s'affiche : l'épreuve commence à cet instant (`argus-df examen etat <sujet>`
+>    donne le temps restant).
+> 2. Vos constatations ont la forme du fichier de réponses décrit plus bas, mais ne se déposent
+>    pas avec `argus-df exercice` : scellez votre rendu avec
+>    `argus-df examen terminer <sujet> constatations.json --vers rendu/ --rapport <PDF> --rapport <JSON> --rapport <signature>`.
+> 3. Transmettez aussitôt au surveillant le code de fin. Remettez le dossier `rendu/` entier ;
+>    il ne se modifie plus.
+"""
+
+
+def _argus():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+
+def etape_paquet(scenario: dict, sdir: Path, out: Path, examen: dict | None = None) -> None:
+    _argus()
     from argus.formation import paquet
 
     verite = json.loads((out / "verite-terrain.json").read_text(encoding="utf-8"))
     remise = sorted((out / "remise").iterdir())
+    enonce = sdir / "enonce.md"
+    if examen:
+        enonce = out / "enonce-examen.md"
+        titre, _, reste = (sdir / "enonce.md").read_text(encoding="utf-8").partition("\n")
+        with open(enonce, "w", encoding="utf-8", newline="\n") as f:
+            f.write(titre + "\n\n" + ENCART_EXAMEN.format(variante=scenario.get("variante", "-"), **examen) + reste)
     cle = paquet.nouvelle_cle()
-    m = paquet.empaqueter(scenario, verite, sdir / "enonce.md", remise, out / "paquet", cle)
+    m = paquet.empaqueter(scenario, verite, enonce, remise, out / "paquet", cle, examen)
     (out / "cle-de-correction.txt").write_text(paquet.cle_en_texte(cle) + "\n", encoding="utf-8")
-    print(f"Paquet {scenario['id']} : {len(m['fichiers'])} fichier(s), vérité terrain chiffrée ; clé dans cle-de-correction.txt")
+    nature = f"sujet d'examen du candidat {examen['candidat']}" if examen else "exercice"
+    print(f"Paquet {scenario['id']} ({nature}) : {len(m['fichiers'])} fichier(s), vérité terrain chiffrée ; "
+          "clé dans cle-de-correction.txt")  # fmt: skip
+
+
+def etape_secret(dest: Path) -> None:
+    _argus()
+    from argus.formation import variante
+
+    if dest.exists():
+        raise SystemExit(f"{dest} existe déjà : un secret ne s'écrase pas (les sujets déjà tirés en dépendent).")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(variante.secret_en_texte(variante.nouveau_secret()) + "\n", encoding="utf-8")
+    print(f"Secret des variantes écrit dans {dest} : à garder par le formateur, jamais remis aux candidats.")
+
+
+def etape_variante(scenario: dict, sdir: Path, dest: Path, secret: Path, candidat: str) -> None:
+    _argus()
+    from argus.formation import variante
+
+    g = variante.graine(variante.lire_secret(secret.read_text(encoding="utf-8")), scenario["id"], candidat)
+    sujet, enonce = variante.deriver(scenario, (sdir / "enonce.md").read_text(encoding="utf-8"), g)
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "scenario.json").write_text(json.dumps(sujet, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    with open(dest / "enonce.md", "w", encoding="utf-8", newline="\n") as f:
+        f.write(enonce)
+    sorts = ", ".join(f"{Path(f['chemin']).name} {f['sort']}" for f in sujet["fichiers"] if f["sort"] != "conserve")
+    print(f"Variante {sujet['variante']} de {scenario['id']} pour {candidat} : {sorts}")
 
 
 def main() -> None:
-    if len(sys.argv) != 4 or sys.argv[1] not in ("contenus", "image", "paquet"):
-        raise SystemExit(__doc__)
-    scenario = json.loads((Path(sys.argv[2]) / "scenario.json").read_text(encoding="utf-8"))
-    out = Path(sys.argv[3])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="etape", required=True)
+    for nom in ("contenus", "image", "paquet"):
+        sp = sub.add_parser(nom)
+        sp.add_argument("scenario", type=Path, help="dossier du scénario (scenario.json, enonce.md)")
+        sp.add_argument("sortie", type=Path)
+        if nom == "paquet":
+            sp.add_argument("--examen", metavar="CANDIDAT", help="sujet d'examen nominatif (EF-73)")
+            sp.add_argument("--duree-min", type=int, default=480, help="durée de l'épreuve, en minutes")
+    sp = sub.add_parser("secret")
+    sp.add_argument("fichier", type=Path)
+    sp = sub.add_parser("variante")
+    sp.add_argument("scenario", type=Path)
+    sp.add_argument("sortie", type=Path, help="dossier où écrire le scénario et l'énoncé de la variante")
+    sp.add_argument("--secret", type=Path, required=True)
+    sp.add_argument("--candidat", required=True)
+    args = parser.parse_args()
+
+    if args.etape == "secret":
+        etape_secret(args.fichier)
+        return
+    scenario = json.loads((args.scenario / "scenario.json").read_text(encoding="utf-8"))
+    out = args.sortie
+    if args.etape == "variante":
+        etape_variante(scenario, args.scenario, out, args.secret, args.candidat)
+        return
     out.mkdir(parents=True, exist_ok=True)
-    if sys.argv[1] == "contenus":
+    if args.etape == "contenus":
         etape_contenus(scenario, out)
         return
-    if sys.argv[1] == "paquet":
-        etape_paquet(scenario, Path(sys.argv[2]), out)
+    if args.etape == "paquet":
+        examen = {"candidat": args.examen, "duree_min": args.duree_min} if args.examen else None
+        etape_paquet(scenario, args.scenario, out, examen)
         return
     if os.environ.get("TSK_PREFIX"):
         os.environ["PATH"] = f"{os.environ['TSK_PREFIX']}/bin:{os.environ['PATH']}"

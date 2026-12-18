@@ -96,6 +96,13 @@ GLOBAL_ACTIONS: dict[str, int] = {
     "exercise.open": Level.OPERATEUR,
     "exercise.submit": Level.OPERATEUR,
     "exercise.grade": Level.OPERATEUR,
+    # Examen : le candidat ouvre et scelle sa session sur son poste ; l'examinateur vérifie et
+    # corrige sur le sien. La clé de correction et les codes du surveillant font la sécurité.
+    "exam.start": Level.OPERATEUR,
+    "exam.status": Level.OPERATEUR,
+    "exam.finish": Level.OPERATEUR,
+    "exam.verify": Level.OPERATEUR,
+    "exam.grade": Level.OPERATEUR,
 }
 
 UNKNOWN_CASE = "Dossier inconnu ou non autorisé."

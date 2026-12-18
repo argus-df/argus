@@ -33,7 +33,7 @@ from argus.core.errors import IntegrityFailure, NotFound, ValidationError
 
 FORMAT = "argus-df-exercice/1"
 MANIFESTE, ENONCE, VERITE, REMISE = "exercice.json", "enonce.md", "verite.chiffree", "remise"
-CHAMPS_PUBLICS = ("id", "titre", "niveau", "duree_conseillee_h", "blocs", "dossier")
+CHAMPS_PUBLICS = ("id", "variante", "titre", "niveau", "duree_conseillee_h", "blocs", "dossier")
 CHAMPS_QUESTION = ("id", "bloc", "points", "type", "intitule", "choix", "valeur")
 PREFIXE_CLE = "ARGUS-CLE-"
 
@@ -82,34 +82,48 @@ def nouvelle_cle() -> bytes:
     return os.urandom(32)
 
 
+def en_texte(prefixe: str, octets: bytes) -> str:
+    """256 bits en base 32, par groupes de 4 : lisible, dictable, recopiable."""
+    b32 = base64.b32encode(octets).decode("ascii").rstrip("=")
+    return prefixe + "-".join(b32[i : i + 4] for i in range(0, len(b32), 4))
+
+
+def depuis_texte(prefixe: str, texte: str, nom: str) -> bytes:
+    s = "".join(c for c in texte.upper() if c not in "- \t\r\n")
+    compact = prefixe.replace("-", "")
+    if s.startswith(compact):
+        s = s[len(compact) :]
+    try:
+        octets = base64.b32decode(s + "=" * (-len(s) % 8))
+    except ValueError:
+        raise ValidationError(f"{nom} illisible (format {prefixe}XXXX-…).") from None
+    if len(octets) != 32:
+        raise ValidationError(f"{nom} illisible : 256 bits attendus.")
+    return octets
+
+
 def cle_en_texte(cle: bytes) -> str:
-    b32 = base64.b32encode(cle).decode("ascii").rstrip("=")
-    return PREFIXE_CLE + "-".join(b32[i : i + 4] for i in range(0, len(b32), 4))
+    return en_texte(PREFIXE_CLE, cle)
 
 
 def lire_cle(texte: str) -> bytes:
-    s = "".join(c for c in texte.upper() if c not in "- \t\r\n")
-    prefixe = PREFIXE_CLE.replace("-", "")
-    if s.startswith(prefixe):
-        s = s[len(prefixe) :]
-    try:
-        cle = base64.b32decode(s + "=" * (-len(s) % 8))
-    except ValueError:
-        raise ValidationError("Clé de correction illisible (format ARGUS-CLE-XXXX-…).") from None
-    if len(cle) != 32:
-        raise ValidationError("Clé de correction illisible : 256 bits attendus.")
-    return cle
+    return depuis_texte(PREFIXE_CLE, texte, "Clé de correction")
 
 
 # --- construction --------------------------------------------------------------------------------
 
 
 def _donnees_associees(manifeste: dict) -> bytes:
-    return canonique({k: manifeste[k] for k in ("format", "scenario", "fichiers")})
+    return canonique({k: manifeste[k] for k in ("format", "scenario", "fichiers", "examen") if k in manifeste})
 
 
-def empaqueter(scenario: dict, verite: dict, enonce: Path, remise: list[Path], dest: Path, cle: bytes) -> dict:
-    """Écrit le paquet dans dest (vidé au préalable) et renvoie son manifeste."""
+def empaqueter(
+    scenario: dict, verite: dict, enonce: Path, remise: list[Path], dest: Path, cle: bytes, examen: dict | None = None
+) -> dict:
+    """Écrit le paquet dans dest (vidé au préalable) et renvoie son manifeste.
+
+    examen : {"candidat": ..., "duree_min": ...} pour un sujet d'examen (EF-73) ; absent pour un
+    exercice d'entraînement. Comme le scénario public, il est authentifié par le chiffrement."""
     if dest.exists():
         shutil.rmtree(dest)
     (dest / REMISE).mkdir(parents=True)
@@ -120,6 +134,10 @@ def empaqueter(scenario: dict, verite: dict, enonce: Path, remise: list[Path], d
     for f in sorted(remise, key=lambda p: p.name):
         fichiers[f"{REMISE}/{f.name}"] = sha256_fichier(dest / REMISE / f.name)
     manifeste = {"format": FORMAT, "scenario": partie_publique(scenario), "fichiers": fichiers}
+    if examen is not None:
+        if not str(examen.get("candidat", "")).strip() or int(examen.get("duree_min", 0)) <= 0:
+            raise ValidationError("Sujet d'examen : identifiant du candidat et durée (minutes) attendus.")
+        manifeste["examen"] = {"candidat": str(examen["candidat"]).strip(), "duree_min": int(examen["duree_min"])}
     nonce = os.urandom(12)
     secret = canonique({"scenario": scenario, "verite": verite})
     (dest / VERITE).write_bytes(AESGCM(cle).encrypt(nonce, secret, _donnees_associees(manifeste)))
@@ -149,6 +167,11 @@ class Paquet:
     @property
     def enonce(self) -> Path:
         return self.dossier / ENONCE
+
+    @property
+    def examen(self) -> dict | None:
+        """{"candidat", "duree_min"} pour un sujet d'examen ; None pour un exercice."""
+        return self.manifeste.get("examen")
 
 
 def ouvrir(dossier: Path) -> Paquet:

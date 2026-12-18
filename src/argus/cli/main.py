@@ -26,6 +26,7 @@ from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.forensics import timeline as tl
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
+from argus.services import exam as exam_service
 from argus.services import exercise as exercise_service
 from argus.services import recovery as recovery_service
 from argus.services import report as report_service
@@ -46,6 +47,8 @@ app.add_typer(timeline_app, name="timeline")
 app.add_typer(report_app, name="report")
 exercise_app = typer.Typer(help="Formation : exercices, dépôt des réponses et correction.", no_args_is_help=True)
 app.add_typer(exercise_app, name="exercice")
+exam_app = typer.Typer(help="Formation : session d'examen, rendu signé, vérification et correction.", no_args_is_help=True)
+app.add_typer(exam_app, name="examen")
 
 console = Console(highlight=False)
 _paths: Paths | None = None
@@ -1024,12 +1027,7 @@ def exercise_grade(
     as_json: JsonOpt = False,
 ) -> None:
     """Corrige une soumission avec la clé du formateur : résultat par bloc, écarts expliqués."""
-    human = None
-    if notes is not None:
-        try:
-            human = json.loads(notes.read_text(encoding="utf-8-sig"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ValidationError(f"Notes du correcteur illisibles : {exc}") from None
+    human = read_notes(notes)
     key = secret("Clé de correction")
     with open_db() as db:
         c = exercise_service.grade(db, current_actor(db), paths(), paquet, key, soumission, human)
@@ -1040,6 +1038,19 @@ def exercise_grade(
         return emit_json(c.document)
     doc = c.document
     console.print(f"[bold]{doc['titre']}[/bold] : soumission {c.submission.number} (SHA-256 {c.submission.sha256[:16]}…)")
+    show_correction(doc)
+
+
+def read_notes(notes: Path | None) -> dict | None:
+    if notes is None:
+        return None
+    try:
+        return json.loads(notes.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValidationError(f"Notes du correcteur illisibles : {exc}") from None
+
+
+def show_correction(doc: dict) -> None:
     table = Table("Bloc", "Obtenus", "Points", "Taux", "En attente", "Bloc validé")
     for bloc, b in doc["blocs"].items():
         ok = {True: "[green]oui[/green]", False: "[red]non[/red]", None: "[yellow]selon le rapport[/yellow]"}[b["valide"]]
@@ -1057,6 +1068,139 @@ def exercise_grade(
               "en_attente_correction_humaine": "[yellow]En attente de la correction humaine (rapport)[/yellow]"}  # fmt: skip
     console.print(f"Verdict : {labels.get(doc['verdict'], doc['verdict'])} · {doc['total']['obtenus']:g}/{doc['total']['points']:g} points")
 
+
+# --- Formation : examen (EF-73, EF-74) -----------------------------------------
+
+PaquetArg = Annotated[Path, typer.Argument(help="Dossier du sujet d'examen (paquet).")]
+RenduArg = Annotated[Path, typer.Argument(help="Dossier du rendu scellé.")]
+CodeDebut = Annotated[str | None, typer.Option("--code-debut", help="Code de début reçu par le surveillant.")]
+CodeFin = Annotated[str | None, typer.Option("--code-fin", help="Code de fin reçu par le surveillant.")]
+RecuDebut = Annotated[str | None, typer.Option("--recu-debut", help="Heure de réception du code de début (ISO 8601, UTC).")]
+RecuFin = Annotated[str | None, typer.Option("--recu-fin", help="Heure de réception du code de fin (ISO 8601, UTC).")]
+Tolerance = Annotated[int, typer.Option("--tolerance-min", min=0, help="Écart toléré avec les heures de réception, en minutes.")]
+
+
+def _heure(dt) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+@exam_app.command("commencer")
+@handle_errors
+def exam_start(paquet: PaquetArg) -> None:
+    """Ouvre la session d'examen : l'heure de début est inscrite au journal."""
+    with open_db() as db:
+        s = exam_service.start(db, current_actor(db), paths(), paquet)
+    console.print(f"[bold]Examen {s.scenario}[/bold] {s.variante or ''} · candidat {s.candidat} · compte {s.compte}")
+    console.print(f"Début : {_heure(exam_service.instant(s.debut))} · fin au plus tard : {_heure(s.limite)} ({s.duree_min} min)")
+    console.print(f"[bold]Code de début, à transmettre au surveillant : {s.code_debut}[/bold]")
+
+
+@exam_app.command("etat")
+@handle_errors
+def exam_status(paquet: PaquetArg, as_json: JsonOpt = False) -> None:
+    """Temps écoulé et restant de la session."""
+    with open_db() as db:
+        s = exam_service.status(db, current_actor(db), paquet)
+    maintenant = clock.now()
+    restant = (s.limite - maintenant).total_seconds() / 60
+    if as_json:
+        return emit_json({"scenario": s.scenario, "variante": s.variante, "candidat": s.candidat, "debut": s.debut,
+                          "limite": clock.iso(s.limite), "restant_min": round(restant, 1), "fin": s.fin,
+                          "code_debut": s.code_debut, "code_fin": s.code_fin})  # fmt: skip
+    console.print(f"Examen {s.scenario} {s.variante or ''} · candidat {s.candidat} · code de début {s.code_debut}")
+    if s.fin:
+        console.print(f"Terminé : rendu scellé le {s.fin[:19]} UTC, code de fin {s.code_fin}")
+    elif restant >= 0:
+        console.print(f"En cours : {restant:.0f} min restantes (fin au plus tard {_heure(s.limite)})")
+    else:
+        console.print(f"[red]Délai dépassé de {-restant:.0f} min[/red] : le rendu sera marqué hors délai.")
+
+
+@exam_app.command("terminer")
+@handle_errors
+def exam_finish(
+    paquet: PaquetArg,
+    constatations: Annotated[Path, typer.Argument(help="Constatations (JSON, même forme que les réponses d'exercice).")],
+    vers: Annotated[Path, typer.Option(help="Dossier du rendu à créer (neuf ou vide).")],
+    rapport: Annotated[list[Path] | None, typer.Option("--rapport", help="Rapport et ses pièces (répétable).")] = None,
+) -> None:
+    """Scelle le rendu (constatations, rapport, journal) avec la clé de l'installation."""
+    passphrase = secret("Phrase de passe de la clé de signature")
+    with open_db() as db:
+        r = exam_service.finish(db, current_actor(db), paths(), paquet, constatations, vers, passphrase, rapport or [])
+    console.print(f"[green]Rendu scellé[/green] : {r.dossier} ({len(r.manifeste['fichiers'])} fichier(s), journal de {r.manifeste['journal']['entrees']} entrées)")
+    if r.hors_delai:
+        console.print("[red]Rendu HORS DÉLAI : l'examinateur le verra.[/red]")
+    if r.sans_reponse:
+        console.print(f"[yellow]Sans réponse : {', '.join(r.sans_reponse)}[/yellow]")
+    console.print(f"[bold]Code de fin, à transmettre au surveillant maintenant : {r.code_fin}[/bold]")
+
+
+def _show_verification(v) -> None:
+    for c in v.controles:
+        console.print(f"  [green]conforme[/green] : {c}")
+    for a in v.avertissements:
+        console.print(f"  [yellow]à noter[/yellow] : {a}")
+    for p in v.problemes:
+        console.print(f"  [red]ÉCHEC : {p}[/red]")
+
+
+@exam_app.command("verifier")
+@handle_errors
+def exam_verify(
+    rendu: RenduArg,
+    paquet: PaquetArg,
+    code_debut: CodeDebut = None,
+    code_fin: CodeFin = None,
+    recu_debut: RecuDebut = None,
+    recu_fin: RecuFin = None,
+    tolerance_min: Tolerance = exam_service.TOLERANCE_MIN,
+    as_json: JsonOpt = False,
+) -> None:
+    """Contrôle un rendu : signature, empreintes, journal, horaires et codes du surveillant."""
+    with open_db() as db:
+        v = exam_service.verify(db, current_actor(db), rendu, paquet, code_debut=code_debut, code_fin=code_fin,
+                                recu_debut=recu_debut, recu_fin=recu_fin, tolerance_min=tolerance_min)  # fmt: skip
+    if as_json:
+        emit_json(v.as_dict())
+    else:
+        _show_verification(v)
+        console.print("[green]Rendu authentique et intact.[/green]" if v.ok else "[red]RENDU NON CONFORME.[/red]")
+    if not v.ok:
+        raise typer.Exit(IntegrityFailure.exit_code)
+
+
+@exam_app.command("corriger")
+@handle_errors
+def exam_grade(
+    rendu: RenduArg,
+    paquet: PaquetArg,
+    code_debut: CodeDebut = None,
+    code_fin: CodeFin = None,
+    recu_debut: RecuDebut = None,
+    recu_fin: RecuFin = None,
+    tolerance_min: Tolerance = exam_service.TOLERANCE_MIN,
+    notes: Annotated[Path | None, typer.Option(help="Notes du correcteur, JSON {question: points}.")] = None,
+    vers: Annotated[Path | None, typer.Option(help="Écrire le document de correction (JSON) dans ce fichier.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Vérifie le rendu, puis le corrige avec la clé de correction : résultat par bloc."""
+    human = read_notes(notes)
+    key = secret("Clé de correction")
+    with open_db() as db:
+        c = exam_service.grade(db, current_actor(db), rendu, paquet, key, human, code_debut=code_debut, code_fin=code_fin,
+                               recu_debut=recu_debut, recu_fin=recu_fin, tolerance_min=tolerance_min)  # fmt: skip
+    if vers is not None:
+        with open(vers, "w", encoding="utf-8", newline="\n") as f:
+            f.write(c.to_json())
+    if as_json:
+        return emit_json(c.document)
+    doc = c.document
+    e = doc["examen"]
+    console.print(f"[bold]{doc['titre']}[/bold] {e['variante'] or ''} · candidat {e['candidat']} · rendu {e['rendu_sha256'][:16]}…")
+    for a in e["avertissements"]:
+        console.print(f"  [yellow]à noter[/yellow] : {a}")
+    show_correction(doc)
 
 if __name__ == "__main__":
     app()

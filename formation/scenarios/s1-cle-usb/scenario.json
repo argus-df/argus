@@ -42,6 +42,22 @@
      "contenu": {"type": "docx", "paragraphes": ["Grille tarifaire confidentielle", "Remise maximale : 12 %"],
                  "remplissage": 30000}}
   ],
+  "variantes": {
+    "decalage_jours": 9,
+    "decalage_minutes": 20,
+    "ecrases_min": 1,
+    "sorts": {
+      "Documents/contrats_signes.pdf": ["supprime", "conserve"],
+      "Documents/notes_reunion.txt": ["conserve", "supprime"]
+    },
+    "substitutions": [
+      {"jetons": ["clients_2026.csv"], "choix": [["fichier_clients.csv"], ["export_crm_2026.csv"], ["base_clients_avril.csv"]]},
+      {"jetons": ["Musique/playlist.mp3"], "choix": [["Musique/mix_ete.mp3"], ["Videos/tuto_excel.mp4"], ["Musique/podcast_02.mp3"]]},
+      {"jetons": ["Canon EOS 250D", "Canon"],
+       "choix": [["NIKON D3500", "NIKON CORPORATION"], ["Canon EOS 2000D", "Canon"], ["SM-A546B", "samsung"]]},
+      {"jetons": ["entrepot_01.jpg"], "choix": [["quai_chargement.jpg"], ["camion_07.jpg"], ["depot_thies.jpg"]]}
+    ]
+  },
   "questions": [
     {"id": "Q1", "bloc": "C1", "points": 2, "type": "sha256",
      "intitule": "SHA-256 du fichier E01 remis, tel que vous l'enregistrez comme preuve.",

@@ -238,11 +238,80 @@ jobs:
             ${{ runner.temp }}/formation/*/corrige/
             ${{ runner.temp }}/formation/s1-cle-usb/remise/
 
+  formation-variantes:
+    # Étape 3 de la formation (EF-72 à EF-74) : 20 variantes tirées d'un secret propre à ce run
+    # (jamais conservé ni publié), chacune construite, résolue avec ARGUS DF et corrigée juste ;
+    # puis l'examen de bout en bout par la CLI, fraudes comprises.
+    name: Formation, variantes et examen (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scenario: s1-cle-usb, premier: 1, dernier: 7 }
+          - { scenario: s2-poste-comptable, premier: 8, dernier: 14 }
+          - { scenario: s3-serveur-web, premier: 15, dernier: 20 }
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      PREMIER: ${{ matrix.premier }}
+      DERNIER: ${{ matrix.dernier }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - name: Version de TSK embarquée par pytsk3
+        id: tsk
+        run: echo "version=$(uv run python -c 'import pytsk3; print(pytsk3.TSK_VERSION_STR)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/../tsk
+          key: tsk-${{ steps.tsk.outputs.version }}-${{ runner.os }}-v1
+      - name: Outils TSK de référence (même version)
+        run: bash scripts/build_sleuthkit.sh ${{ steps.tsk.outputs.version }} ${{ github.workspace }}/../tsk
+      - name: Outils de création des systèmes de fichiers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ntfs-3g dosfstools e2fsprogs fdisk ewf-tools >/dev/null
+      - name: Secret des variantes (tiré pour ce run, effacé à la fin du job)
+        run: uv run python scripts/make_scenario.py secret "$RUNNER_TEMP/secret-variantes.txt"
+      - name: Variantes, images, vérités terrain, corrigés de référence et sujets d'examen
+        run: |
+          rc=0
+          for i in $(seq "$PREMIER" "$DERNIER"); do
+            c=$(printf 'C-%03d' "$i"); d="$RUNNER_TEMP/variantes/$c"
+            echo "::group::$SCENARIO, candidat $c"
+            uv run python scripts/make_scenario.py variante "formation/scenarios/$SCENARIO" "$d/sujet" \
+              --secret "$RUNNER_TEMP/secret-variantes.txt" --candidat "$c"
+            uv run --with pillow --no-project python scripts/make_scenario.py contenus "$d/sujet" "$d"
+            sudo TSK_PREFIX="${{ github.workspace }}/../tsk" python3 scripts/make_scenario.py image "$d/sujet" "$d"
+            uv run python scripts/corrige_scenario.py "$d/sujet" "$d" || rc=1
+            uv run python scripts/make_scenario.py paquet "$d/sujet" "$d" --examen "$c" --duree-min 480
+            echo "::endgroup::"
+          done
+          exit $rc
+      - name: Examen de bout en bout par la CLI, fraudes et diversité des variantes (Ubuntu)
+        run: uv run python scripts/examen_bout_en_bout.py "$RUNNER_TEMP/variantes"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          # Sujets d'essai et leurs clés : publics par construction, le secret qui les a tirés
+          # n'est pas publié. Rien de cet artefact ne sert à un examen réel.
+          name: formation-examens-${{ matrix.scenario }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/variantes/*/paquet/
+            ${{ runner.temp }}/variantes/*/cle-de-correction.txt
+            ${{ runner.temp }}/variantes/*/corrige/reponses.json
+            ${{ runner.temp }}/variantes/*/corrige/rapport/
+
   formation-windows:
     # Étape 2 de la formation : les paquets construits sous Linux se corrigent sous Windows,
     # par la CLI, avec un document de correction identique octet pour octet (EF-75).
+    # Étape 3 : les 20 sujets d'examen se passent, se vérifient et se corrigent sous Windows.
     name: Formation, correction sous Windows
-    needs: formation
+    needs: [formation, formation-variantes]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -257,12 +326,19 @@ jobs:
           path: formation-paquets
       - name: Mode exercice de bout en bout, comparé à la correction sous Ubuntu
         run: uv run python scripts/exercice_bout_en_bout.py formation-paquets --comparer
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: formation-examens-*
+          path: formation-examens
+          merge-multiple: true
+      - name: Examen de bout en bout sur les 20 variantes
+        run: uv run python scripts/examen_bout_en_bout.py formation-examens
 
   kali:
     # Kali Linux, cible prioritaire : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
     # compte ordinaire (« kali »), comme sur un poste Kali, et non sous root.
     name: Kali Linux (kali-rolling)
-    needs: [reference-images, executables, formation]
+    needs: [reference-images, executables, formation, formation-variantes]
     runs-on: ubuntu-latest
     container: kalilinux/kali-rolling
     defaults:
@@ -325,7 +401,13 @@ jobs:
         with:
           name: formation-paquets
           path: formation-paquets
-      - run: chown -R kali:kali src-argus archive kali-releve formation-paquets
+      - name: Sujets d'examen construits par le job « Formation, variantes »
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: formation-examens-*
+          path: formation-examens
+          merge-multiple: true
+      - run: chown -R kali:kali src-argus archive kali-releve formation-paquets formation-examens
       - name: Bibliothèques système manquantes (Qt et exécutable), relevé sans échec
         run: |
           $AS_KALI bash -c 'cd src-argus && uv sync -q'
@@ -351,6 +433,9 @@ jobs:
       - name: Mode exercice sur Kali, comparé à la correction sous Ubuntu
         working-directory: src-argus
         run: $AS_KALI bash -c 'uv run python scripts/exercice_bout_en_bout.py ../formation-paquets --comparer' | tee ../kali-releve/exercice.txt
+      - name: Examen sur Kali, poste de l'épreuve (20 variantes, fraudes)
+        working-directory: src-argus
+        run: $AS_KALI bash -c 'uv run python scripts/examen_bout_en_bout.py ../formation-examens' | tee ../kali-releve/examen.txt
       - name: Validation NIST sur Kali
         working-directory: src-argus
         run: $AS_KALI bash -c 'uv run python scripts/validate_nist_dfr.py --images nist-images --telecharger --sortie ../kali-releve/nist --reference validation/nist-dfr/resultats-reference.json'

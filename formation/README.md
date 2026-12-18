@@ -1,14 +1,15 @@
 # Formation ARGUS DF : référentiel et scénarios d'exercice
 
-Étapes 1 et 2 de la formation certifiante (cahier des charges, section 8.5) : un référentiel de
+Étapes 1 à 3 de la formation certifiante (cahier des charges, section 8.5) : un référentiel de
 compétences et trois scénarios d'exercice, faisables avec ARGUS DF, à faire relire par un
-expert forensic ; le mode exercice d'ARGUS DF, qui les corrige automatiquement.
+expert forensic ; le mode exercice d'ARGUS DF, qui les corrige automatiquement ; les sujets
+d'examen, une variante par candidat, passés en session chronométrée et rendus signés.
 
 | Pièce | Rôle |
 | --- | --- |
 | [referentiel.md](referentiel.md) | six blocs de compétences, niveaux, règle de réussite |
 | [grille-rapport.md](grille-rapport.md) | notation humaine du rapport (C5) et des questions ouvertes (C6) |
-| [scenarios/](scenarios/) | trois exercices : `scenario.json` (disque, fichiers, questions) et `enonce.md` (ce que reçoit le candidat) |
+| [scenarios/](scenarios/) | trois exercices : `scenario.json` (disque, fichiers, questions, variantes) et `enonce.md` (ce que reçoit le candidat) |
 | [relecture-expert.md](relecture-expert.md) | ce qu'on demande à l'expert, et le suivi de ses remarques |
 
 ## Construire un paquet d'exercice (formateur)
@@ -53,18 +54,106 @@ argus-df exercice corriger <paquet> [--vers correction.json] # demande la clé d
   Windows et sous Kali ([scripts/exercice_bout_en_bout.py](../scripts/exercice_bout_en_bout.py)).
 - **Ce que le chiffrement ne fait pas.** Il empêche le candidat de lire la vérité dans le paquet,
   pas de recevoir la clé d'un tiers : pour un examen, la clé reste chez l'examinateur et les
-  dépôts sont horodatés et signés (étape 3, EF-73 et EF-74).
+  dépôts sont horodatés et signés (examen, ci-dessous).
 
 La CI (jobs « Formation ») reconstruit les trois images à chaque modification, échoue si le
 corrigé de référence n'obtient pas tous les points notés automatiquement, puis rejoue le mode
 exercice par la CLI sur Ubuntu, Windows et Kali. L'artefact `formation-paquets` contient les
 paquets et leurs clés : ce sont des exercices d'entraînement, publics par construction.
 
+## Sujets d'examen : une variante par candidat (EF-72)
+
+Chaque scénario décrit, dans sa section `variantes`, ce qui peut changer d'un candidat à
+l'autre sans changer la grille (mêmes questions, mêmes blocs, mêmes points) :
+
+- **noms** : compte Windows, fichiers, fournisseur, montants, adresse de l'attaquant, URL de
+  téléchargement... remplacés partout à la fois (chemins, contenus, énoncé, clés de vérité) ;
+- **sorts** : quels fichiers sont conservés, supprimés ou écrasés, avec au moins un fichier
+  écrasé quand le scénario repose sur ce piège ;
+- **dates** : toutes décalées ensemble de quelques jours et minutes (horodatages, journal
+  Apache, EXIF, dates écrites dans les documents et dans l'énoncé) ;
+- **contenus** : octets tirés d'une graine propre à la variante (empreintes toutes différentes) ;
+- **classement** : les lettres de la question d'ordre sont redistribuées.
+
+```
+uv run python scripts/make_scenario.py secret ~/examen/secret.txt          # une fois, gardé par le formateur
+uv run python scripts/make_scenario.py variante formation/scenarios/s2-poste-comptable /tmp/c001/sujet \
+    --secret ~/examen/secret.txt --candidat C-2026-001
+uv run --with pillow --no-project python scripts/make_scenario.py contenus /tmp/c001/sujet /tmp/c001
+sudo python3 scripts/make_scenario.py image /tmp/c001/sujet /tmp/c001
+uv run python scripts/corrige_scenario.py /tmp/c001/sujet /tmp/c001          # la variante doit se résoudre
+uv run python scripts/make_scenario.py paquet /tmp/c001/sujet /tmp/c001 --examen C-2026-001 --duree-min 480
+```
+
+La graine d'un candidat est dérivée du secret (HMAC-SHA256 du scénario et de l'identifiant du
+candidat) : avec le secret, le formateur régénère n'importe quel sujet ; sans lui, personne ne
+peut prédire le sien. Le paquet porte l'identifiant du candidat et la durée, authentifiés comme
+les questions ; `/tmp/c001/sujet/` contient la variante en clair et ne sort pas de chez le
+formateur. Un sujet d'examen ne se passe pas en mode exercice, et inversement.
+
+## Session d'examen et rendu signé (EF-73, EF-74)
+
+Sur le poste du candidat (Kali hors ligne, ARGUS DF installé et initialisé par lui) :
+
+```
+argus-df examen commencer <sujet>          # affiche le CODE DE DÉBUT, à transmettre au surveillant
+argus-df examen etat <sujet>               # temps écoulé et restant
+argus-df examen terminer <sujet> constatations.json --vers rendu/ \
+    --rapport CASE-...-R001.pdf --rapport CASE-...-R001.json --rapport CASE-...-R001.sig.json
+                                           # affiche le CODE DE FIN, à transmettre tout de suite
+```
+
+- **Ouverture.** Une seule par sujet. Le journal d'audit reçoit le candidat, le sujet, la durée
+  et la clé publique de l'installation ; l'heure de cette entrée est le début de l'épreuve.
+- **Rendu.** Les constatations (même forme que les réponses d'exercice), le rapport et ses
+  pièces, et l'export complet du journal d'audit. Le manifeste `rendu.json` donne l'empreinte de
+  chaque fichier, le début, la fin, la tête du journal ; `sceau.json` le signe avec la clé de
+  l'installation (Ed25519, celle qui signe déjà les rapports). Un rendu après l'heure limite est
+  scellé quand même, marqué hors délai.
+- **Les deux codes** sont l'ancrage : le surveillant note l'heure à laquelle il les reçoit. Le code
+  de début est l'empreinte de l'entrée d'ouverture (il engage tout le journal jusque-là), le code
+  de fin celle du sceau (il engage tout le rendu).
+
+Chez l'examinateur :
+
+```
+argus-df examen verifier rendu/ <sujet> --code-debut ... --code-fin ... --recu-debut 2026-...Z --recu-fin 2026-...Z
+argus-df examen corriger rendu/ <sujet> (mêmes options) [--notes notes.json] [--vers correction.json]
+```
+
+`verifier` contrôle la signature, chaque empreinte, l'absence de fichier ajouté, la chaîne
+complète du journal exporté (de la première entrée à la tête scellée), l'entrée d'ouverture
+(sujet, candidat, clé, durée), l'ordre des horaires, la durée, puis les codes et heures de
+réception à 15 minutes près (`--tolerance-min`). `corriger` refuse un rendu non conforme.
+
+**Ce que cela prouve.** Rien ne peut changer après l'envoi du code de fin : un candidat qui
+modifierait ses constatations et signerait de nouveau avec sa propre clé produirait un rendu
+cohérent, mais dont le code de fin n'est pas celui que le surveillant a reçu. **Ce que cela ne
+prouve pas.** Les heures viennent de l'horloge du poste, et le journal entre les deux codes est
+celui qu'il a écrit : il témoigne du travail déclaré, pas de l'absence d'aide extérieure, qui
+relève de la surveillance. L'état du réseau relevé à l'ouverture et au scellement (route par
+défaut présente ou non, sans aucun envoi) n'est qu'un indice, signalé à l'examinateur.
+
+La CI (jobs « Formation, variantes et examen ») tire à chaque modification un secret neuf, en
+dérive 20 variantes (7, 7 et 6 par scénario), construit leurs images, exige que le corrigé de
+référence obtienne tous les points notés automatiquement sur chacune, puis passe l'examen par la
+CLI sous Ubuntu, Windows et Kali ([scripts/examen_bout_en_bout.py](../scripts/examen_bout_en_bout.py)) :
+20 rendus vérifiés et corrigés juste, et sur une variante par scénario, les fraudes qui doivent
+être détectées (session rouverte, constatations modifiées, journal retouché, fichier ajouté,
+rendu re-signé, rendu présenté pour le sujet d'un autre candidat, heure de fin contredite par
+le surveillant, mauvaise clé). Le secret n'est jamais publié ; les sujets d'essai et leurs clés
+(artefacts `formation-examens-*`) ne servent à aucun examen réel.
+
 ## Limites de cette version
 
-- **Sujets publics.** Ces trois scénarios servent à l'entraînement : leurs réponses se déduisent
-  du dépôt. L'examen utilisera des variantes générées par candidat, à graine secrète (étape 3,
-  EF-72).
+- **Sujets publics, variantes connues dans leur forme.** Les trois scénarios de base servent à
+  l'entraînement : leurs réponses se déduisent du dépôt. Les variantes changent les réponses,
+  pas la nature des questions, et les listes de noms possibles sont dans le dépôt : un
+  candidat sait quoi chercher, pas ce qu'il trouvera. Pour un examen réel, il faudra des
+  scénarios d'examen gardés hors du dépôt public.
+- **Toutes les questions ne varient pas.** Le système de fichiers, le secteur de début de
+  partition et le numéro d'entrée MFT restent les mêmes d'une variante à l'autre ; la CI
+  affiche, pour chaque question, le nombre de réponses distinctes obtenues.
 - **Images non déterministes.** Deux générations du même scénario donnent des images
   différentes (identifiants de volume, dates système) : la vérité terrain accompagne toujours
   son image, et l'empreinte attendue est celle de l'image remise.

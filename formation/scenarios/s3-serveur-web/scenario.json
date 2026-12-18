@@ -42,6 +42,21 @@
     {"chemin": "var/www/html/uploads/capture_ecran.png", "sort": "ecrase", "mtime": "2026-05-14T02:18:30Z",
      "contenu": {"type": "png", "largeur": 96, "hauteur": 96}}
   ],
+  "variantes": {
+    "decalage_jours": 9,
+    "decalage_minutes": 20,
+    "sorts": {
+      "var/www/html/uploads/capture_ecran.png": ["ecrase", "supprime"]
+    },
+    "substitutions": [
+      {"jetons": ["203.0.113.45"], "choix": [["203.0.113.77"], ["203.0.113.12"], ["203.0.113.201"]]},
+      {"jetons": ["logo.png"], "choix": [["banniere.png"], ["favicon.png"], ["avatar.png"]]},
+      {"jetons": ["capture_ecran.png"], "choix": [["scan_cni.png"], ["photo_badge.png"], ["releve_rib.png"]]},
+      {"jetons": ["sauvegarde_clients.zip"], "choix": [["export_adherents.zip"], ["bkp_db.zip"], ["archive_srv.zip"]]},
+      {"jetons": ["deploy"], "choix": [["webadmin"], ["maint"], ["exploit"]]},
+      {"jetons": ["cotisations_2026.csv"], "choix": [["paiements_2026.csv"], ["prelevements.csv"]]}
+    ]
+  },
   "questions": [
     {"id": "Q1", "bloc": "C1", "points": 2, "type": "sha256",
      "intitule": "SHA-256 de l'image remise, vérifié avant toute analyse.",

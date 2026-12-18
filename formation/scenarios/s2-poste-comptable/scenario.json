@@ -60,6 +60,25 @@
      "supprime_le": "2026-04-03T00:12:30Z",
      "contenu": {"type": "docx", "paragraphes": ["Fournisseurs à créer", "Delta Services Conseil - RIB à ouvrir"], "remplissage": 9000}}
   ],
+  "variantes": {
+    "decalage_jours": 9,
+    "decalage_minutes": 20,
+    "ecrases_min": 1,
+    "sorts": {
+      "Users/amadou/Documents/Comptabilite/brouillon_facture.docx": ["supprime", "ecrase"],
+      "Users/amadou/Documents/Comptabilite/rapprochement_mars.docx": ["ecrase", "supprime"],
+      "Users/amadou/Documents/Comptabilite/factures/F-2026-032.pdf": ["conserve", "supprime"]
+    },
+    "substitutions": [
+      {"jetons": ["amadou"], "choix": [["ibrahima"], ["cheikh"], ["moussa"], ["ousmane"], ["babacar"]]},
+      {"jetons": ["Delta Services Conseil"], "choix": [["Horizon Audit Partenaires"], ["Baobab Consulting"], ["Teranga Expertise"]]},
+      {"jetons": ["9 800 000", "9800000"], "choix": [["7 450 000", "7450000"], ["11 200 000", "11200000"], ["8 900 000", "8900000"]]},
+      {"jetons": ["modeles-gratuits.example"],
+       "choix": [["factures-faciles.example"], ["docs-compta.example"], ["telecharge-modeles.example"]]},
+      {"jetons": ["R7K2QX"], "choix": [["M4PZ8A"], ["K9TQ2W"], ["B3XN7D"]]},
+      {"jetons": ["30300820-1001"], "choix": [["30300820-1002"], ["30300820-1003"], ["30300820-1104"]]}
+    ]
+  },
   "questions": [
     {"id": "Q1", "bloc": "C2", "points": 1, "type": "texte",
      "intitule": "Nom du compte Windows dont le profil contient les documents comptables.",

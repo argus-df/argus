@@ -56,15 +56,22 @@ def exercises_dir(paths: Paths) -> Path:
     return paths.home / "exercices"
 
 
+def _exercise_package(package_dir: Path) -> paquet.Paquet:
+    p = paquet.ouvrir(package_dir)
+    if p.examen:
+        raise ValidationError("Ce paquet est un sujet d'examen : il se passe avec « argus-df examen », pas en mode exercice.")
+    return p
+
+
 def open_exercise(db: Session, actor: Actor | None, package_dir: Path) -> paquet.Paquet:
     with operation(db, actor, "exercise.open", params={"paquet": str(package_dir)}) as op:
-        p = paquet.ouvrir(package_dir)
+        p = _exercise_package(package_dir)
         op.params.update(scenario=p.scenario["id"], paquet_sha256=p.sha256)
         op.detail = f"Exercice {p.scenario['id']} ouvert : paquet intact ({len(p.manifeste['fichiers'])} fichier(s) contrôlé(s))"
     return p
 
 
-def _parse_answers(public: dict, raw: bytes) -> tuple[dict, tuple[str, ...]]:
+def parse_answers(public: dict, raw: bytes) -> tuple[dict, tuple[str, ...]]:
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -98,12 +105,12 @@ def _submissions(db: Session, scenario: str, username: str) -> list[AuditEntry]:
 
 def submit(db: Session, actor: Actor | None, paths: Paths, package_dir: Path, answers: Path) -> Submission:
     with operation(db, actor, "exercise.submit", params={"paquet": str(package_dir), "fichier": str(answers)}) as op:
-        p = paquet.ouvrir(package_dir)
+        p = _exercise_package(package_dir)
         sid = p.scenario["id"]
         if not Path(answers).is_file():
             raise NotFound(f"Fichier de réponses introuvable : {answers}")
         raw = Path(answers).read_bytes()
-        _, missing = _parse_answers(p.scenario, raw)
+        _, missing = parse_answers(p.scenario, raw)
         number = len(_submissions(db, sid, actor.username)) + 1
         dest = exercises_dir(paths) / sid / actor.username / f"soumission-{number:03d}.json"
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -150,7 +157,7 @@ def grade(
         if hashlib.sha256(raw).hexdigest() != sealed["sha256"]:
             raise IntegrityFailure(f"La soumission {n} a été modifiée depuis son dépôt (empreinte différente du journal).")
         secret = paquet.dechiffrer(p, paquet.lire_cle(key))
-        answers, missing = _parse_answers(p.scenario, raw)
+        answers, missing = parse_answers(p.scenario, raw)
         try:
             bilan = notation.noter(secret["scenario"], secret["verite"], answers, human_notes)
         except ValueError as exc:
