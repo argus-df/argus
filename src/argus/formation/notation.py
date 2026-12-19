@@ -242,7 +242,7 @@ def noter_question(q: dict, v: dict | None, reponse) -> Resultat:
             piege = q.get("eliminatoire_si")
             if piege is not None and not taux and texte(reponse) == texte(piege):
                 r.eliminatoire = f"réponse « {reponse} » alors que la bonne est « {attendu} »"
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
         r.statut, r.detail = "illisible", str(exc)
         return r
     r.obtenus = round(r.points * taux, 2)

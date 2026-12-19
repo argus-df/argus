@@ -16,6 +16,7 @@ from typing import Annotated, Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from argus import __version__
@@ -25,6 +26,7 @@ from argus.core import db as dbmod
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.forensics import timeline as tl
+from argus.formation import promotion as promotion_mod
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 from argus.services import exam as exam_service
 from argus.services import exercise as exercise_service
@@ -66,7 +68,7 @@ def handle_errors(fn: Callable) -> Callable:
         try:
             return fn(*args, **kwargs)
         except ArgusError as exc:
-            console.print(f"[red]Erreur :[/red] {exc}")
+            console.print(f"[red]Erreur :[/red] {escape(str(exc))}")
             raise typer.Exit(exc.exit_code) from None
 
     return wrapper
@@ -105,6 +107,12 @@ def _stdin_line(stdin, label: str) -> str:
     if not line:
         raise ValidationError(f"{label} : rien à lire sur l'entrée standard.")
     return line.rstrip("\r\n")
+
+
+def propre(texte: Any) -> str:
+    """Texte venu d'un candidat, rendu inerte : ni balise Rich, ni retour à la ligne ou séquence
+    de terminal qui imiterait une ligne d'ARGUS."""
+    return escape(exam_service.inerte(str(texte)))
 
 
 def emit_json(data: Any) -> None:
@@ -1060,9 +1068,9 @@ def show_correction(doc: dict) -> None:
     for q in doc["questions"]:
         mark = marks.get(q["statut"], f"[red]{q['statut']}[/red]")
         obtenus = "-" if q["obtenus"] is None else f"{q['obtenus']:g}"
-        console.print(f"  {q['question']} {q['bloc']} {mark} {obtenus}/{q['points']:g}  {q['detail']}")
+        console.print(f"  {q['question']} {q['bloc']} {mark} {obtenus}/{q['points']:g}  {propre(q['detail'])}")
     for e in doc["eliminatoires"]:
-        console.print(f"[red]Éliminatoire : {e}[/red]")
+        console.print(f"[red]Éliminatoire : {propre(e)}[/red]")
     labels = {"reussite": "[green]RÉUSSITE[/green]", "echec": "[red]ÉCHEC[/red]",
               "echec_eliminatoire": "[red]ÉCHEC (faute éliminatoire)[/red]",
               "en_attente_correction_humaine": "[yellow]En attente de la correction humaine (rapport)[/yellow]"}  # fmt: skip
@@ -1138,11 +1146,11 @@ def exam_finish(
 
 def _show_verification(v) -> None:
     for c in v.controles:
-        console.print(f"  [green]conforme[/green] : {c}")
+        console.print(f"  [green]conforme[/green] : {propre(c)}")
     for a in v.avertissements:
-        console.print(f"  [yellow]à noter[/yellow] : {a}")
+        console.print(f"  [yellow]à noter[/yellow] : {propre(a)}")
     for p in v.problemes:
-        console.print(f"  [red]ÉCHEC : {p}[/red]")
+        console.print(f"  [red]ÉCHEC : {propre(p)}[/red]")
 
 
 @exam_app.command("verifier")
@@ -1199,8 +1207,58 @@ def exam_grade(
     e = doc["examen"]
     console.print(f"[bold]{doc['titre']}[/bold] {e['variante'] or ''} · candidat {e['candidat']} · rendu {e['rendu_sha256'][:16]}…")
     for a in e["avertissements"]:
-        console.print(f"  [yellow]à noter[/yellow] : {a}")
+        console.print(f"  [yellow]à noter[/yellow] : {propre(a)}")
     show_correction(doc)
+
+
+@exam_app.command("grille")
+@handle_errors
+def exam_sheet(
+    rendu: RenduArg,
+    paquet: PaquetArg,
+    vers: Annotated[Path, typer.Option(help="Feuille de notes à créer (JSON).")],
+) -> None:
+    """Prépare la feuille de notes du correcteur, critère par critère, liée à ce rendu."""
+    with open_db() as db:
+        feuille = exam_service.sheet(db, current_actor(db), rendu, paquet, vers)
+    console.print(f"[green]Feuille de notes écrite[/green] : {escape(str(vers))} ({', '.join(feuille['questions'])})")
+    console.print("À remplir, puis : argus-df examen corriger ... --notes <feuille>")
+
+
+@exam_app.command("promotion")
+@handle_errors
+def exam_cohort(
+    corrections: Annotated[Path, typer.Argument(help="Dossier des corrections écrites par « examen corriger --vers ».")],
+    vers: Annotated[Path | None, typer.Option(help="Écrire le bilan (JSON) dans ce fichier, hors du dossier des corrections.")] = None,
+    tableur: Annotated[Path | None, typer.Option("--csv", help="Écrire le détail par candidat et par question (CSV).")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Bilan d'une promotion : durées, difficulté de chaque question, effet d'un autre seuil."""
+    with open_db() as db:
+        b = exam_service.cohort(db, current_actor(db), corrections)
+    if vers is not None:
+        vers.write_text(json.dumps(b, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if tableur is not None:
+        tableur.write_text(promotion_mod.en_csv(b), encoding="utf-8-sig", newline="")
+    if as_json:
+        return emit_json(b)
+    for s in b["scenarios"]:
+        u = s["duree"]["utilisee_min"]
+        console.print(f"[bold]{propre(s['scenario'])}[/bold] : {s['candidats']} candidat(s), {s['en_attente_du_correcteur']} en attente du correcteur")
+        console.print(f"  Durée : {u['min']:g} à {u['max']:g} min, médiane {u['mediane']:g}, pour {', '.join(map(str, s['duree']['autorisee_min']))} "
+                      f"autorisées ; {s['duree']['plus_de_90_pour_cent']} candidat(s) au-delà de 90 %")  # fmt: skip
+        table = Table("Question", "Bloc", "Taux moyen", "Réussies", "Sans réponse", "Éliminatoires", "Signal")
+        for q in s["questions"]:
+            taux = "-" if q["taux_moyen"] is None else f"{q['taux_moyen']:.0%}"
+            table.add_row(propre(q["question"]), propre(q["bloc"]), taux, f"{q['reussies']}/{q['notees']}", str(q["sans_reponse"]),
+                          str(q["eliminatoires"]), q["signal"] or "")  # fmt: skip
+        console.print(table)
+        if s["corrections_completes"]:
+            console.print(f"  Admis selon le seuil par bloc ({s['corrections_completes']} correction(s) complète(s)) : "
+                          + ", ".join(f"{k} : {n}" for k, n in s["seuils"].items()))  # fmt: skip
+        else:
+            console.print("  Seuils : à étudier une fois les rapports notés par le correcteur.")
+
 
 if __name__ == "__main__":
     app()

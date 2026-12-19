@@ -103,6 +103,8 @@ GLOBAL_ACTIONS: dict[str, int] = {
     "exam.finish": Level.OPERATEUR,
     "exam.verify": Level.OPERATEUR,
     "exam.grade": Level.OPERATEUR,
+    "exam.sheet": Level.OPERATEUR,
+    "exam.cohort": Level.OPERATEUR,
 }
 
 UNKNOWN_CASE = "Dossier inconnu ou non autorisé."

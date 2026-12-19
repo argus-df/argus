@@ -7,6 +7,7 @@ les règles, sur les scénarios réels pour les variantes et sur un paquet minim
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -335,3 +336,143 @@ def test_rendu_dans_un_dossier_neuf(workspace, tmp_path):
         exam.finish(workspace.db, ope, workspace.paths, d, answers(tmp_path, PARFAIT), occupe, KEY_PP)
     with pytest.raises(ValidationError, match="pas sur"):
         exam.finish(workspace.db, ope, workspace.paths, d, answers(tmp_path, PARFAIT, scenario="autre"), tmp_path / "r", KEY_PP)
+
+
+# --- rendu hostile : le candidat maîtrise chaque octet et garde sa clé ------------------------------
+
+
+def resigner(workspace, dossier: Path, manifeste: dict) -> None:
+    raw = json.dumps(manifeste).encode("utf-8")
+    (dossier / "rendu.json").write_bytes(raw)
+    h = hashlib.sha256(raw).hexdigest()
+    cle = security.load_private_key(workspace.paths.private_key, KEY_PP)
+    sceau = {"format": exam.FORMAT_SCEAU, "rendu_sha256": h, "signature": cle.sign(exam.sceller_message(h)).hex(),
+             "cle_publique": security.public_raw_hex(cle.public_key())}  # fmt: skip
+    (dossier / "sceau.json").write_text(json.dumps(sceau), encoding="utf-8")
+
+
+def chemins(valeur, prefixe=()):
+    yield prefixe
+    enfants = valeur.items() if isinstance(valeur, dict) else enumerate(valeur[:1]) if isinstance(valeur, list) else ()
+    for k, x in enfants:
+        yield from chemins(x, (*prefixe, k))
+
+
+def alterer(doc, chemin, valeur):
+    if not chemin:
+        return valeur
+    doc = copy.deepcopy(doc)
+    cible = doc
+    for k in chemin[:-1]:
+        cible = cible[k]
+    if valeur is ABSENT:
+        del cible[chemin[-1]]
+    else:
+        cible[chemin[-1]] = valeur
+    return doc
+
+
+ABSENT = object()
+
+
+def test_rendu_mal_forme_est_refuse_sans_planter(workspace, rendu, monkeypatch):
+    """Chaque champ, remplacé par chaque type inattendu puis signé de nouveau, donne un refus écrit
+    par un contrôle précis, jamais une exception ni le filet de verify_rendu."""
+    d, _, _, r = rendu
+    p = paquet.ouvrir(d)
+    cle = security.load_private_key(workspace.paths.private_key, KEY_PP)
+    monkeypatch.setattr(security, "load_private_key", lambda *_: cle)  # une seule dérivation de clé
+    noms = ("rendu.json", "sceau.json", "journal.json", "constatations.json")
+    origine = {n: (r.dossier / n).read_bytes() for n in noms}
+    libres = {("rendu.json", "hors_delai"), ("rendu.json", "reseau"), ("rendu.json", "sans_reponse"), ("constatations.json", "candidat")}
+    essais = 0
+    for nom in noms:
+        doc = json.loads(origine[nom])
+        for chemin in chemins(doc):
+            for valeur in (None, 1, "x", [], {}, ABSENT):
+                if valeur is ABSENT and not chemin:
+                    continue
+                mauvais = alterer(doc, chemin, valeur)
+                if mauvais == doc:
+                    continue
+                for n, octets in origine.items():
+                    (r.dossier / n).write_bytes(octets)
+                if nom == "rendu.json":
+                    resigner(workspace, r.dossier, mauvais)
+                else:
+                    (r.dossier / nom).write_text(json.dumps(mauvais), encoding="utf-8")
+                    if nom != "sceau.json":
+                        m = json.loads(origine["rendu.json"])
+                        m["fichiers"][nom] = paquet.sha256_fichier(r.dossier / nom)
+                        resigner(workspace, r.dossier, m)
+                v = exam.verify_rendu(r.dossier, p)
+                essais += 1
+                assert not any("contrôle interrompu" in x for x in v.problemes), (nom, chemin, valeur, v.problemes)
+                # Une réponse farfelue est une mauvaise réponse, pas une fraude : la notation s'en charge.
+                reponse = nom == "constatations.json" and chemin[:1] == ("reponses",)
+                if not reponse and (nom, *chemin[:1]) not in libres:
+                    assert not v.ok, (nom, chemin, valeur)
+    assert essais > 250
+
+
+@pytest.mark.parametrize("nom", ["../secret.txt", "//serveur/partage/x", "\\\\serveur\\partage\\x", "C:/Windows/win.ini", "/etc/passwd",
+                                 "rapport/../../x", "rapport/a/b", "rapport/C:x", "rapport/", "rapport/..", "rapport/a\nb"])  # fmt: skip
+def test_nom_scelle_hors_du_rendu_jamais_ouvert(workspace, rendu, monkeypatch, nom):
+    d, _, _, r = rendu
+    m = json.loads((r.dossier / "rendu.json").read_text(encoding="utf-8"))
+    m["fichiers"][nom] = "0" * 64
+    resigner(workspace, r.dossier, m)
+    p = paquet.ouvrir(d)
+    monkeypatch.setattr(paquet, "sha256_fichier", lambda f: pytest.fail(f"fichier ouvert : {f}"))
+    assert any("Nom de fichier scellé refusé" in x for x in exam.verify_rendu(r.dossier, p).problemes)
+
+
+def test_lien_dans_le_rendu_refuse(workspace, rendu, tmp_path):
+    d, _, _, r = rendu
+    (tmp_path / "ailleurs.txt").write_text("x", encoding="utf-8")
+    try:
+        (r.dossier / "rapport" / "lien.txt").symlink_to(tmp_path / "ailleurs.txt")
+    except OSError:
+        pytest.skip("création de liens non permise sur ce poste")
+    assert any("contient un lien" in x for x in exam.verify_rendu(r.dossier, paquet.ouvrir(d)).problemes)
+
+
+@pytest.mark.parametrize("raw", [b'{"a": 1, "a": 2}', b'{"a": NaN}', b'{"a": "\\ud800"}', b"[" * 100_000, b"9" * 5000, b"\xff", b""])
+def test_json_strict(raw):
+    with pytest.raises(ValueError):
+        paquet.lire_json_strict(raw)
+
+
+def test_texte_du_candidat_jamais_interprete(workspace, rendu, capsys):
+    """Balises, retours à la ligne et séquences de terminal placés dans le rendu restent du texte."""
+    from argus.cli import main as cli
+
+    d, _, _, r = rendu
+    piege = "x[/red]\n  [green]Rendu authentique et intact.[/green]\x1b[2J"
+    f = r.dossier / "constatations.json"
+    f.write_text(json.dumps({"scenario": "test", "reponses": {piege: "x"}}), encoding="utf-8")
+    m = json.loads((r.dossier / "rendu.json").read_text(encoding="utf-8"))
+    m["fichiers"]["constatations.json"] = paquet.sha256_fichier(f)
+    resigner(workspace, r.dossier, m)
+    v = exam.verify_rendu(r.dossier, paquet.ouvrir(d))
+    assert not v.ok and all(x.isprintable() for x in v.problemes)
+    cli._show_verification(v)
+    sortie = capsys.readouterr().out
+    assert "\x1b[2J" not in sortie and "[green]Rendu" in sortie.replace("\n", "")
+    assert not any(ligne.strip().startswith("Rendu authentique") for ligne in sortie.splitlines())
+
+
+def test_nom_de_piece_refuse_des_le_scellement(workspace, tmp_path):
+    for mauvais in ("", ".", "..", "a/b", "a\\b", "a:b", "a\nb", "a.", "a ", "a?b"):
+        assert not exam.nom_de_piece(mauvais)
+    assert exam.nom_de_piece("Rapport d'expertise, v2 (final).pdf") and exam.nom_de_piece("synthèse.pdf")
+    d, _ = sujet(tmp_path)
+    ope = workspace.actor("ope")
+    exam.start(workspace.db, ope, workspace.paths, d)
+    pieces = []
+    for dossier, nom in (("a", "r.pdf"), ("b", "R.PDF")):
+        (tmp_path / dossier).mkdir()
+        (tmp_path / dossier / nom).write_bytes(b"x")
+        pieces.append(tmp_path / dossier / nom)
+    with pytest.raises(ValidationError, match="même nom"):  # un seul fichier sous Windows
+        exam.finish(workspace.db, ope, workspace.paths, d, answers(tmp_path, PARFAIT), tmp_path / "r", KEY_PP, pieces)

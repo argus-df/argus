@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import re
 import shutil
 import socket
 from dataclasses import dataclass, field
@@ -51,7 +52,7 @@ from argus.core.authz import Actor
 from argus.core.errors import IntegrityFailure, NotFound, ValidationError
 from argus.core.models import AuditEntry
 from argus.core.operations import operation
-from argus.formation import notation, paquet
+from argus.formation import grille, notation, paquet, promotion
 from argus.services.exercise import FORMAT_CORRECTION, parse_answers
 
 FORMAT_RENDU = "argus-df-rendu/1"
@@ -59,12 +60,20 @@ FORMAT_SCEAU = "argus-df-sceau-rendu/1"
 FORMAT_JOURNAL = "argus-df-journal/1"
 RENDU, SCEAU, CONSTATATIONS, JOURNAL, PIECES = "rendu.json", "sceau.json", "constatations.json", "journal.json", "rapport"
 TOLERANCE_MIN = 15
+TAILLE_JSON_MAX = 64 * 1024 * 1024
+_HORODATAGE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", re.ASCII)
+_SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 
 def code(hexdigest: str) -> str:
     """80 bits d'une empreinte, en 5 groupes de 4 : assez court pour être dicté."""
     h = hexdigest[:20].upper()
     return "-".join(h[i : i + 4] for i in range(0, 20, 4))
+
+
+def inerte(texte: str) -> str:
+    """Sans caractère de contrôle : un texte du candidat ne peut pas imiter une ligne d'ARGUS."""
+    return "".join(c if c.isprintable() else "\N{REPLACEMENT CHARACTER}" for c in texte)
 
 
 def _code_normal(texte: str) -> str:
@@ -80,7 +89,16 @@ def instant(ts: str) -> datetime:
         raise ValidationError(f"Horodatage illisible : {ts!r} (ISO 8601 attendu, ex. 2026-12-18T09:00:00Z).") from None
     if dt.tzinfo is None:
         raise ValidationError(f"Horodatage sans fuseau : {ts!r} (préciser Z pour UTC).")
-    return dt.astimezone(UTC)
+    try:
+        return dt.astimezone(UTC)
+    except OverflowError:
+        raise ValidationError(f"Horodatage hors plage : {ts!r}.") from None
+
+
+def nom_de_piece(nom: str) -> bool:
+    """Nom de fichier simple, sans chemin ni caractère réservé : un rendu scellé sous Linux doit se
+    vérifier sous Windows, et un nom ne doit jamais désigner un fichier hors du rendu."""
+    return bool(nom) and nom not in (".", "..") and nom.isprintable() and not set(nom) & set('/\\:*?"<>|') and nom[-1] not in ". "
 
 
 def reseau() -> str:
@@ -229,7 +247,10 @@ def finish(
         for x in pieces:
             if not Path(x).is_file():
                 raise NotFound(f"Pièce du rapport introuvable : {x}")
-        if len(set(noms)) != len(noms):
+        refuses = [n for n in noms if not nom_de_piece(n)]
+        if refuses:
+            raise ValidationError(f"Nom de pièce refusé : {refuses[0]!r} (sans / \\ : * ? \" < > | ni caractère de contrôle).")
+        if len({n.casefold() for n in noms}) != len(noms):
             raise ValidationError("Deux pièces du rapport portent le même nom.")
         start_entry = db.get(AuditEntry, s.debut_seq)
         private_key = security.load_private_key(paths.private_key, passphrase)
@@ -310,26 +331,92 @@ def _lire_json(path: Path, v: Verification) -> tuple[dict | None, bytes | None]:
     if not path.is_file():
         v.problemes.append(f"{path.name} absent du rendu.")
         return None, None
+    if path.stat().st_size > TAILLE_JSON_MAX:
+        v.problemes.append(f"{path.name} démesuré ({path.stat().st_size} octets) : non lu.")
+        return None, None
     raw = path.read_bytes()
     try:
-        return json.loads(raw.decode("utf-8")), raw
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        data = paquet.lire_json_strict(raw)
+    except ValueError:
         v.problemes.append(f"{path.name} illisible.")
         return None, raw
+    if not isinstance(data, dict):
+        v.problemes.append(f"{path.name} : un objet JSON est attendu.")
+        return None, raw
+    return data, raw
+
+
+def _entier(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _sha256(x) -> bool:
+    return isinstance(x, str) and _SHA256.fullmatch(x) is not None
+
+
+def _horodatage(x) -> bool:
+    """Forme exacte écrite par ARGUS : l'ordre des textes y est l'ordre du temps."""
+    if not isinstance(x, str) or not _HORODATAGE.fullmatch(x):
+        return False
+    try:
+        instant(x)
+    except ValidationError:
+        return False
+    return True
+
+
+def _nom_scelle(x: str) -> bool:
+    return x in (CONSTATATIONS, JOURNAL) or (x.startswith(f"{PIECES}/") and nom_de_piece(x[len(PIECES) + 1 :]))
+
+
+def _defauts_de_structure(m: dict, sceau: dict) -> list[str]:
+    """Champs du manifeste et du sceau absents ou d'un autre type que celui qu'écrit « terminer »."""
+    debut = m.get("debut") if isinstance(m.get("debut"), dict) else {}
+    journal = m.get("journal") if isinstance(m.get("journal"), dict) else {}
+    fichiers = m.get("fichiers")
+    conforme = {
+        **{k: isinstance(m.get(k), str) for k in ("scenario", "candidat", "compte", "reseau")},
+        "variante": m.get("variante") is None or isinstance(m["variante"], str),
+        "paquet_sha256": _sha256(m.get("paquet_sha256")),
+        "cle_publique": _sha256(m.get("cle_publique")),
+        "duree_min": _entier(m.get("duree_min")),
+        "debut": _entier(debut.get("seq")) and _horodatage(debut.get("ts")) and _sha256(debut.get("entry_hash")),
+        "fin": _horodatage(m.get("fin")),
+        "hors_delai": isinstance(m.get("hors_delai"), bool),
+        "sans_reponse": isinstance(m.get("sans_reponse"), list) and all(isinstance(x, str) for x in m["sans_reponse"]),
+        "journal": _entier(journal.get("entrees")) and _entier(journal.get("tete_seq")) and _sha256(journal.get("tete_hash")),
+        "fichiers": isinstance(fichiers, dict) and all(_sha256(x) for x in fichiers.values()),
+        "sceau.rendu_sha256": _sha256(sceau.get("rendu_sha256")),
+        "sceau.cle_publique": _sha256(sceau.get("cle_publique")),
+        "sceau.signature": isinstance(sceau.get("signature"), str),
+    }
+    return [k for k, ok in conforme.items() if not ok]
+
+
+def _entree_lisible(e) -> bool:
+    if not isinstance(e, dict) or not all(k in e for k in audit.HASHED_FIELDS):
+        return False
+    if not (_entier(e["seq"]) and _horodatage(e["ts"]) and _sha256(e.get("entry_hash"))):
+        return False
+    if not all(isinstance(e[k], str) for k in ("actor", "action", "outcome", "params", "prev_hash")):
+        return False
+    try:
+        return isinstance(paquet.lire_json_strict(e["params"].encode("utf-8")), dict)
+    except ValueError:
+        return False
 
 
 def _verifier_journal(m: dict, journal: dict, p: paquet.Paquet, v: Verification) -> None:
-    entrees = journal.get("entrees") if isinstance(journal, dict) else None
+    entrees = journal.get("entrees")
     if journal.get("format") != FORMAT_JOURNAL or not isinstance(entrees, list) or not entrees:
         v.problemes.append("Journal exporté : format non reconnu ou vide.")
         return
     attendu_seq, precedent, casses = 1, audit.GENESIS, []
     for e in entrees:
-        try:
-            champs = {k: e[k] for k in audit.HASHED_FIELDS}
-        except (KeyError, TypeError):
-            casses.append(f"entrée {e.get('seq') if isinstance(e, dict) else '?'} incomplète")
+        if not _entree_lisible(e):
+            casses.append(f"entrée {attendu_seq} incomplète ou mal formée")
             break
+        champs = {k: e[k] for k in audit.HASHED_FIELDS}
         if e["seq"] != attendu_seq:
             casses.append(f"séquence {attendu_seq} attendue, {e['seq']} trouvée")
         if e["prev_hash"] != precedent:
@@ -341,7 +428,7 @@ def _verifier_journal(m: dict, journal: dict, p: paquet.Paquet, v: Verification)
         v.problemes.append("Journal exporté altéré : " + " ; ".join(casses[:5]) + (" ; ..." if len(casses) > 5 else "") + ".")
         return
     tete = entrees[-1]
-    j = m.get("journal", {})
+    j = m["journal"]
     if (tete["seq"], tete["entry_hash"], len(entrees)) != (j.get("tete_seq"), j.get("tete_hash"), j.get("entrees")):
         v.problemes.append("Journal exporté : sa tête ne correspond pas à celle que le rendu a scellée.")
         return
@@ -391,11 +478,30 @@ def verify_rendu(
     tolerance_min: int = TOLERANCE_MIN,
 ) -> Verification:
     """Contrôle complet d'un rendu contre le sujet ; ne lève pas d'exception pour un rendu non
-    conforme : chaque écart est un problème du résultat."""
+    conforme : chaque écart est un problème du résultat. Le candidat maîtrise chaque octet du
+    rendu : rien n'y est tenu pour bien formé."""
     v = Verification()
-    rendu_dir = Path(rendu_dir)
+    recus = {"début": instant(recu_debut) if recu_debut else None, "fin": instant(recu_fin) if recu_fin else None}
+    try:
+        _controler(v, Path(rendu_dir), p, {"début": code_debut, "fin": code_fin}, recus, tolerance_min)
+    except (TypeError, ValueError, LookupError, AttributeError, ArithmeticError, RecursionError) as exc:
+        # Filet : une malformation que les contrôles de structure n'ont pas prévue reste un refus.
+        v.problemes.append(f"Rendu mal formé, contrôle interrompu ({type(exc).__name__}).")
+    for liste in (v.controles, v.problemes, v.avertissements):
+        liste[:] = [inerte(x) for x in liste]
+    return v
+
+
+def _controler(
+    v: Verification, rendu_dir: Path, p: paquet.Paquet, codes: dict[str, str | None],
+    recus: dict[str, datetime | None], tolerance_min: int,
+) -> Verification:  # fmt: skip
     if not p.examen:
         v.problemes.append("Ce paquet est un exercice, pas un sujet d'examen.")
+        return v
+    liens = [f for f in rendu_dir.rglob("*") if f.is_symlink() or f.is_junction()]
+    if liens:
+        v.problemes.append(f"Le rendu contient un lien ({liens[0].relative_to(rendu_dir).as_posix()}) : seuls des fichiers sont admis.")
         return v
     m, raw = _lire_json(rendu_dir / RENDU, v)
     sceau, _ = _lire_json(rendu_dir / SCEAU, v)
@@ -404,6 +510,10 @@ def verify_rendu(
     if m.get("format") != FORMAT_RENDU or sceau.get("format") != FORMAT_SCEAU:
         v.problemes.append("Format de rendu non pris en charge.")
         return v
+    defauts = _defauts_de_structure(m, sceau)
+    if defauts:
+        v.problemes.append(f"Rendu mal formé : {', '.join(defauts)} absent(s) ou de type inattendu.")
+        return v
     v.manifeste = m
     v.rendu_sha256 = hashlib.sha256(raw).hexdigest()
 
@@ -411,8 +521,8 @@ def verify_rendu(
     if sceau.get("rendu_sha256") != v.rendu_sha256:
         v.problemes.append("rendu.json modifié après sa signature (empreinte différente du sceau).")
     try:
-        cle = security.public_key_from_hex(sceau.get("cle_publique", ""))
-        signe = security.verify_signature(cle, sceau.get("signature", ""), sceller_message(sceau.get("rendu_sha256", "")))
+        cle = security.public_key_from_hex(sceau["cle_publique"])
+        signe = security.verify_signature(cle, sceau["signature"], sceller_message(sceau["rendu_sha256"]))
     except ValueError:
         signe = False
     if not signe:
@@ -423,8 +533,15 @@ def verify_rendu(
         v.controles.append(f"Signature Ed25519 valide (clé {security.fingerprint(cle)[:16]}…)")
 
     # 2. Fichiers : chacun a l'empreinte scellée ; aucun fichier ajouté.
-    scelles = dict(m.get("fichiers", {}))
+    scelles = m["fichiers"]
+    refuses = [nom for nom in scelles if not _nom_scelle(nom)]
+    if refuses:  # jamais ouvert : un nom peut désigner un autre fichier, ou un partage réseau
+        v.problemes.append(f"Nom de fichier scellé refusé : {refuses[0]!r}.")
+        return v
     avant = len(v.problemes)
+    for nom in (CONSTATATIONS, JOURNAL):
+        if nom not in scelles:
+            v.problemes.append(f"{nom} ne figure pas parmi les fichiers scellés.")
     for nom, empreinte in sorted(scelles.items()):
         f = rendu_dir / nom
         if not f.is_file():
@@ -451,15 +568,9 @@ def verify_rendu(
         journal, _ = _lire_json(rendu_dir / JOURNAL, v)
         if journal is not None:
             _verifier_journal(m, journal, p, v)
-    else:
-        v.problemes.append("Le rendu ne contient pas le journal d'audit.")
 
     # 5. Horaires : durée, puis heures de réception des codes.
-    try:
-        debut, fin = instant(m["debut"]["ts"]), instant(m["fin"])
-    except (KeyError, ValidationError):
-        v.problemes.append("Horaires du rendu illisibles.")
-        return v
+    debut, fin = instant(m["debut"]["ts"]), instant(m["fin"])
     utilise = (fin - debut).total_seconds() / 60
     if utilise < 0:
         v.problemes.append("Fin déclarée avant le début.")
@@ -469,19 +580,20 @@ def verify_rendu(
         v.controles.append(f"Durée : {utilise:.0f} min sur {m['duree_min']} autorisées")
     if m.get("reseau") == "route_presente":
         v.avertissements.append("Au scellement, le poste avait une route réseau vers l'extérieur.")
-    for nom, recu, heure in (("début", recu_debut, debut), ("fin", recu_fin, fin)):
+    for nom, heure in (("début", debut), ("fin", fin)):
+        recu = recus[nom]
         if recu is None:
             v.avertissements.append(f"Heure de réception du code de {nom} non fournie : l'heure de {nom} n'est attestée que par le poste du candidat.")
             continue
-        ecart = abs((instant(recu) - heure).total_seconds()) / 60
+        ecart = abs((recu - heure).total_seconds()) / 60
         if ecart > tolerance_min:
-            v.problemes.append(f"Heure de {nom} déclarée {heure:%H:%M:%S} UTC, code reçu à {instant(recu):%H:%M:%S} UTC : écart de {ecart:.0f} min.")
+            v.problemes.append(f"Heure de {nom} déclarée {heure:%H:%M:%S} UTC, code reçu à {recu:%H:%M:%S} UTC : écart de {ecart:.0f} min.")
         else:
             v.controles.append(f"Heure de {nom} conforme à la réception du code (écart {ecart:.0f} min, tolérance {tolerance_min})")
 
     # 6. Codes transmis au surveillant.
     attendus = {"début": code(m["debut"]["entry_hash"]), "fin": code(hashlib.sha256(paquet.canonique(sceau)).hexdigest())}
-    for nom, donne in (("début", code_debut), ("fin", code_fin)):
+    for nom, donne in codes.items():
         if donne is None:
             v.avertissements.append(f"Code de {nom} non fourni : non confronté.")
         elif _code_normal(donne) != _code_normal(attendus[nom]):
@@ -490,9 +602,13 @@ def verify_rendu(
             v.controles.append(f"Code de {nom} conforme ({attendus[nom]})")
 
     # 7. Constatations lisibles pour ce sujet.
-    if (rendu_dir / CONSTATATIONS).is_file():
+    f = rendu_dir / CONSTATATIONS
+    if CONSTATATIONS in scelles and f.is_file():
+        if f.stat().st_size > TAILLE_JSON_MAX:
+            v.problemes.append(f"{CONSTATATIONS} démesuré ({f.stat().st_size} octets) : non lu.")
+            return v
         try:
-            parse_answers(p.scenario, (rendu_dir / CONSTATATIONS).read_bytes())
+            parse_answers(p.scenario, f.read_bytes())
         except ValidationError as exc:
             v.problemes.append(f"Constatations : {exc}")
     return v
@@ -521,6 +637,61 @@ class ExamCorrection:
         return json.dumps(self.document, indent=1, ensure_ascii=False) + "\n"
 
 
+def _lire_feuille(p: paquet.Paquet, v: Verification, notes: dict) -> tuple[dict, dict]:
+    if notes["format"] != grille.FORMAT_NOTES:
+        raise ValidationError("Feuille de notes : format non pris en charge.")
+    try:
+        return grille.lire(p.scenario, notes, p.examen["candidat"], v.rendu_sha256)
+    except ValueError as exc:
+        raise ValidationError(f"Feuille de notes : {exc}.") from None
+
+
+def sheet(db: Session, actor: Actor | None, rendu_dir: Path, package_dir: Path, dest: Path) -> dict:
+    """Feuille de notes vierge du correcteur, liée à ce rendu. N'écrase jamais une feuille."""
+    with operation(db, actor, "exam.sheet", params={"rendu": str(rendu_dir), "paquet": str(package_dir), "vers": str(dest)}) as op:
+        p = paquet.ouvrir(package_dir)
+        v = verify_rendu(rendu_dir, p)
+        if not v.ok:
+            raise IntegrityFailure("Rendu non conforme, pas de feuille de notes : " + " ; ".join(v.problemes))
+        try:
+            feuille = grille.feuille(p.scenario, p.examen["candidat"], v.rendu_sha256)
+            with open(dest, "x", encoding="utf-8", newline="\n") as out:
+                out.write(json.dumps(feuille, indent=2, ensure_ascii=False) + "\n")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from None
+        except FileExistsError:
+            raise ValidationError(f"{dest} existe déjà : une feuille de notes ne s'écrase pas.") from None
+        op.params.update(paquet_sha256=p.sha256, rendu_sha256=v.rendu_sha256)
+        op.detail = f"Feuille de notes du candidat {p.examen['candidat']} ({p.scenario['id']})"
+    return feuille
+
+
+def cohort(db: Session, actor: Actor | None, corrections_dir: Path) -> dict:
+    """Bilan d'une promotion à partir des documents écrits par « examen corriger --vers »."""
+    with operation(db, actor, "exam.cohort", params={"dossier": str(corrections_dir)}) as op:
+        fichiers = sorted(Path(corrections_dir).glob("*.json"))
+        docs = []
+        for f in fichiers:
+            try:
+                d = paquet.lire_json_strict(f.read_bytes())
+            except ValueError as exc:
+                raise ValidationError(f"{f.name} illisible : {exc}.") from None
+            if not isinstance(d, dict) or d.get("format") != FORMAT_CORRECTION or "examen" not in d:
+                raise ValidationError(f"{f.name} n'est pas une correction d'examen : ce dossier ne doit contenir qu'elles.")
+            docs.append(d)
+        if not docs:
+            raise NotFound(f"Aucune correction (*.json) dans {corrections_dir}.")
+        try:
+            bilan = promotion.dresser(docs)
+        except ValueError as exc:
+            raise ValidationError(f"Bilan impossible : {exc}.") from None
+        except (KeyError, TypeError, AttributeError, IndexError, ZeroDivisionError) as exc:
+            raise ValidationError(f"Bilan impossible : correction incomplète ou mal formée ({type(exc).__name__}).") from None
+        op.params.update(corrections=len(docs))
+        op.detail = f"Bilan de promotion : {len(docs)} correction(s)"
+    return bilan
+
+
 def grade(
     db: Session,
     actor: Actor | None,
@@ -537,6 +708,9 @@ def grade(
         if not v.ok:
             raise IntegrityFailure("Rendu non conforme, il ne sera pas corrigé : " + " ; ".join(v.problemes))
         secret = paquet.dechiffrer(p, paquet.lire_cle(key))
+        details: dict = {}
+        if isinstance(human_notes, dict) and "format" in human_notes:
+            human_notes, details = _lire_feuille(p, v, human_notes)
         answers, missing = parse_answers(p.scenario, (Path(rendu_dir) / CONSTATATIONS).read_bytes())
         try:
             bilan = notation.noter(secret["scenario"], secret["verite"], answers, human_notes)
@@ -552,6 +726,7 @@ def grade(
                        "avertissements": v.avertissements},  # fmt: skip
             "soumission": {"sha256": m["fichiers"][CONSTATATIONS], "sans_reponse": list(missing)},
             "notes_humaines": dict(sorted((human_notes or {}).items())),
+            "grille": details,
         } | bilan.as_dict()
         obtenus, points = bilan.total
         op.params.update(candidat=m["candidat"], verdict=bilan.verdict, obtenus=obtenus, points=points)

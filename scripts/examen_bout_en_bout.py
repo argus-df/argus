@@ -16,7 +16,11 @@ Sur la première variante de chaque scénario, les fraudes et accidents qui doiv
 détectés : session ouverte deux fois, constatations modifiées après le scellement, journal
 retouché, fichier ajouté, rendu modifié puis signé de nouveau avec la clé du candidat (seul le
 code de fin le trahit), rendu présenté pour le sujet d'un autre candidat, heure de fin qui ne
-correspond pas à la réception du code, correction d'un rendu non conforme, mauvaise clé.
+correspond pas à la réception du code, nom de fichier scellé qui sort du rendu, correction d'un
+rendu non conforme, mauvaise clé.
+
+Le correcteur remplit ensuite la feuille de notes de chaque rendu (examen grille), et le bilan de
+la promotion (examen promotion) doit compter toutes les variantes admises.
 
 Si les vérités terrain sont présentes (verite-terrain.json, sous Linux seulement), le script
 mesure aussi la diversité des variantes : pour chaque question notée automatiquement, combien
@@ -86,7 +90,7 @@ def copie(rendu: Path, tmp: Path, nom: str) -> Path:
     return dest
 
 
-def resigner(rendu: Path, home: Path) -> None:
+def resigner(rendu: Path, home: Path, ajouts: dict[str, str] | None = None) -> None:
     """Fraude du candidat qui garde sa clé : il change une constatation, recalcule les empreintes
     et signe de nouveau. Tout est cohérent, sauf le code de fin déjà transmis."""
     from argus.config import resolve_paths
@@ -101,6 +105,7 @@ def resigner(rendu: Path, home: Path) -> None:
     f.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     m = json.loads((rendu / exam.RENDU).read_text(encoding="utf-8"))
     m["fichiers"][exam.CONSTATATIONS] = paquet.sha256_fichier(f)
+    m["fichiers"].update(ajouts or {})
     raw = (json.dumps(m, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
     (rendu / exam.RENDU).write_bytes(raw)
     h = hashlib.sha256(raw).hexdigest()
@@ -117,7 +122,9 @@ def attendre_refus(r: subprocess.CompletedProcess, code: int, motif: str, quoi: 
         print(f"     détecté : {quoi}")
 
 
-def examen(v: Path, cand: Path, exam_home: Path, tmp: Path, fraudes: bool, autre_paquet: Path | None) -> list[str]:
+def examen(
+    v: Path, cand: Path, exam_home: Path, tmp: Path, fraudes: bool, autre_paquet: Path | None, corrections: Path
+) -> list[str]:
     problems: list[str] = []
     paquet = v / "paquet"
     sujet = json.loads((paquet / "exercice.json").read_text(encoding="utf-8"))
@@ -160,6 +167,20 @@ def examen(v: Path, cand: Path, exam_home: Path, tmp: Path, fraudes: bool, autre
         problems.append(f"{nom} : correction inattendue ({doc['verdict']}, {manquees}, {doc['eliminatoires']})")
     print(f"   corrigé juste : {doc['total']['obtenus']:g}/{auto:g} points notés automatiquement, "
           f"rendu vérifié ({len(doc['examen']['avertissements'])} avertissement(s))")  # fmt: skip
+    # Le correcteur remplit sa feuille (tous les points), puis la correction devient définitive.
+    feuille = tmp / "notes.json"
+    must(argus(exam_home, "examen", "grille", str(rendu), str(paquet), "--vers", str(feuille)), "examen grille")
+    notes = json.loads(feuille.read_text(encoding="utf-8"))
+    for q in notes["questions"].values():
+        for c in q["criteres"].values():
+            c["points"] = 1
+    feuille.write_text(json.dumps(notes, ensure_ascii=False), encoding="utf-8")
+    finale = corrections / correction.name
+    must(argus(exam_home, "examen", "corriger", str(rendu), str(paquet), *temoins, "--notes", str(feuille), "--vers", str(finale),
+               stdin=key + "\n"), "examen corriger avec la feuille de notes")  # fmt: skip
+    doc = json.loads(finale.read_text(encoding="utf-8"))
+    if doc["verdict"] != "reussite" or doc["total"]["obtenus"] != doc["total"]["points"]:
+        problems.append(f"{nom} : correction définitive inattendue ({doc['verdict']}, {doc['total']})")
     if not fraudes:
         return problems
 
@@ -189,6 +210,10 @@ def examen(v: Path, cand: Path, exam_home: Path, tmp: Path, fraudes: bool, autre
     if r.returncode != 0:
         problems.append(f"{nom} : rendu re-signé refusé sans les codes, la fraude devrait passer ce contrôle-là\n{r.stdout}")
     attendre_refus(verifier(d), 5, "Code de fin différent", "rendu modifié et re-signé par le candidat", problems)
+
+    d = copie(rendu, tmp, "f-nom")
+    resigner(d, cand, {"../../ailleurs.txt": "0" * 64})
+    attendre_refus(verifier(d, avec=[]), 5, "Nom de fichier scellé refusé", "fichier scellé désigné hors du rendu", problems)
 
     if autre_paquet is not None:
         attendre_refus(verifier(rendu, paq=autre_paquet), 5, "ne porte pas sur ce sujet", "rendu présenté pour un autre sujet", problems)
@@ -244,13 +269,23 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="examen-") as tmp:
         tmp = Path(tmp)
         cand, exam_home = tmp / "poste-candidat", tmp / "poste-examinateur"
+        corrections = tmp / "corrections"
+        corrections.mkdir()
         espace(cand, PW, KEY_PP, candidat=True)
         espace(exam_home, PW_EX, KEY_EX, candidat=False)
         for sid, groupe in sorted(groupes.items()):
             for i, v in enumerate(groupe):
                 autre = groupe[1] / "paquet" if i == 0 and len(groupe) > 1 else None
-                problems += examen(v, cand, exam_home, tmp, fraudes=(i == 0), autre_paquet=autre)
+                problems += examen(v, cand, exam_home, tmp, fraudes=(i == 0), autre_paquet=autre, corrections=corrections)
                 n += 1
+        print("== Bilan de la promotion")
+        bilan = json.loads(must(argus(exam_home, "examen", "promotion", str(corrections), "--json"), "examen promotion"))
+        for s in bilan["scenarios"]:
+            print(f"   {s['scenario']} : {s['candidats']} candidat(s), verdicts {s['verdicts']}, admis par seuil {s['seuils']}")
+            if s["verdicts"] != {"reussite": len(groupes[s["scenario"]])} or set(s["seuils"].values()) != {s["candidats"]}:
+                problems.append(f"{s['scenario']} : bilan de promotion inattendu")
+        if {s["scenario"] for s in bilan["scenarios"]} != set(groupes):
+            problems.append("bilan de promotion : scénarios manquants")
         for home, qui in ((cand, "candidat"), (exam_home, "examinateur")):
             r = argus(home, "audit", "verify")
             if r.returncode != 0:

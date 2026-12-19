@@ -38,6 +38,29 @@ CHAMPS_QUESTION = ("id", "bloc", "points", "type", "intitule", "choix", "valeur"
 PREFIXE_CLE = "ARGUS-CLE-"
 
 
+def _sans_doublon(paires: list[tuple[str, object]]) -> dict:
+    d = dict(paires)
+    if len(d) != len(paires):
+        raise ValueError("clé en double dans un objet JSON")
+    return d
+
+
+def _constante_refusee(nom: str):
+    raise ValueError(f"valeur {nom} interdite")
+
+
+def lire_json_strict(raw: bytes):
+    """JSON venu d'un tiers (candidat) : toute anomalie devient une ValueError. Refuse les clés en
+    double, NaN et Infinity, les demi-codets isolés (texte impossible à réécrire en UTF-8), les
+    entiers démesurés et les imbrications qui épuisent la pile."""
+    try:
+        data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_sans_doublon, parse_constant=_constante_refusee)
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except RecursionError:
+        raise ValueError("imbrication trop profonde") from None
+    return data
+
+
 def canonique(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 

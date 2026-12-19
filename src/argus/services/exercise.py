@@ -73,8 +73,8 @@ def open_exercise(db: Session, actor: Actor | None, package_dir: Path) -> paquet
 
 def parse_answers(public: dict, raw: bytes) -> tuple[dict, tuple[str, ...]]:
     try:
-        data = json.loads(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        data = paquet.lire_json_strict(raw)
+    except ValueError as exc:
         raise ValidationError(f"Fichier de réponses illisible : {exc}") from None
     if not isinstance(data, dict) or not isinstance(data.get("reponses"), dict):
         raise ValidationError("Fichier de réponses : un objet JSON avec une clé « reponses » est attendu.")

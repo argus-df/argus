@@ -11,6 +11,7 @@ d'examen, une variante par candidat, passés en session chronométrée et rendus
 | [grille-rapport.md](grille-rapport.md) | notation humaine du rapport (C5) et des questions ouvertes (C6) |
 | [scenarios/](scenarios/) | trois exercices : `scenario.json` (disque, fichiers, questions, variantes) et `enonce.md` (ce que reçoit le candidat) |
 | [relecture-expert.md](relecture-expert.md) | ce qu'on demande à l'expert, et le suivi de ses remarques |
+| [pilote.md](pilote.md) | organiser l'examen pilote (étape 4, à venir) : sujets, surveillant, candidat, calibrage |
 
 ## Construire un paquet d'exercice (formateur)
 
@@ -126,6 +127,14 @@ complète du journal exporté (de la première entrée à la tête scellée), l'
 (sujet, candidat, clé, durée), l'ordre des horaires, la durée, puis les codes et heures de
 réception à 15 minutes près (`--tolerance-min`). `corriger` refuse un rendu non conforme.
 
+**Un rendu hostile.** Le candidat maîtrise chaque octet de son rendu et garde sa clé : il peut y
+signer n'importe quoi. Rien n'y est donc tenu pour bien formé. Les noms de fichiers scellés sont
+limités à ceux qu'écrit `terminer` (un nom comme `//serveur/partage/x` ouvrirait, sous Windows, une
+connexion depuis le poste de l'examinateur) ; les liens sont refusés ; le JSON est lu strictement
+(ni clé en double, ni valeur spéciale, 64 Mio au plus) ; les textes du candidat s'affichent sans
+jamais être interprétés. Un test remplace tour à tour chaque champ par des valeurs inattendues,
+signe de nouveau et exige un refus motivé, jamais un plantage.
+
 **Ce que cela prouve.** Rien ne peut changer après l'envoi du code de fin : un candidat qui
 modifierait ses constatations et signerait de nouveau avec sa propre clé produirait un rendu
 cohérent, mais dont le code de fin n'est pas celui que le surveillant a reçu. **Ce que cela ne
@@ -140,9 +149,25 @@ référence obtienne tous les points notés automatiquement sur chacune, puis pa
 CLI sous Ubuntu, Windows et Kali ([scripts/examen_bout_en_bout.py](../scripts/examen_bout_en_bout.py)) :
 20 rendus vérifiés et corrigés juste, et sur une variante par scénario, les fraudes qui doivent
 être détectées (session rouverte, constatations modifiées, journal retouché, fichier ajouté,
-rendu re-signé, rendu présenté pour le sujet d'un autre candidat, heure de fin contredite par
-le surveillant, mauvaise clé). Le secret n'est jamais publié ; les sujets d'essai et leurs clés
+rendu re-signé, nom de fichier qui sort du rendu, rendu présenté pour le sujet d'un autre
+candidat, heure de fin contredite par le surveillant, mauvaise clé), puis les feuilles de notes et
+le bilan de promotion. Le secret n'est jamais publié ; les sujets d'essai et leurs clés
 (artefacts `formation-examens-*`) ne servent à aucun examen réel.
+
+## Espace du correcteur (EF-76)
+
+```
+argus-df examen grille    rendu/ <sujet> --vers notes.json               # feuille de notes vierge
+argus-df examen corriger  rendu/ <sujet> (codes, heures) --notes notes.json --vers corrections/C-001.json
+argus-df examen promotion corrections/ [--vers bilan.json] [--csv bilan.csv]
+```
+
+- **Feuille de notes.** Les critères de [grille-rapport.md](grille-rapport.md), un par un : 0, 0.5 ou
+  1, motif obligatoire pour tout point retiré. Elle porte l'empreinte du rendu et ne s'applique à
+  aucun autre. Les motifs figurent dans le document de correction.
+- **Bilan de promotion.** Durées, taux de réussite par question, nombre d'admis selon le seuil. Il
+  décrit et ne recommande aucun seuil ; aucun signal sous cinq copies notées.
+- **Pas d'interface graphique** : tout passe par la ligne de commande et des fichiers JSON et CSV.
 
 ## Limites de cette version
 
