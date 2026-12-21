@@ -1,6 +1,6 @@
 # Examen pilote : dossier d'organisation
 
-**Version 0.1 du 19 décembre 2026. Le pilote n'a pas eu lieu** : ce dossier le prépare (cahier des
+**Version 0.2 du 21 décembre 2026. Le pilote n'a pas eu lieu** : ce dossier le prépare (cahier des
 charges, section 8.5, étape 4). Critère de passage : durée et seuils ajustés sur les résultats de
 5 à 10 candidats.
 
@@ -12,7 +12,7 @@ les candidats le savent avant de s'inscrire.
 | Décision | Proposition | Décidé |
 | --- | --- | --- |
 | Scénario | Exercice 2, le poste du comptable (niveau 2) : il évalue cinq blocs sur six | |
-| Durée | 480 minutes, **rapport compris** (voir ci-dessous) | |
+| Durée | 480 minutes, **rapport compris** (voir ci-dessous) | **Oui, le 21 décembre 2026 : 8 h tout compris** |
 | Seuil | 70 % de chaque bloc, aucune faute éliminatoire | |
 | Candidats | 5 à 10, de niveaux variés : si tous sont experts, le pilote n'apprend rien sur le seuil | |
 | Surveillance | une personne présente, ou en visioconférence avec partage d'écran | |
@@ -20,7 +20,8 @@ les candidats le savent avant de s'inscrire.
 
 **Durée.** Le cahier des charges propose 8 heures d'analyse puis 24 heures pour le rapport. ARGUS DF
 ne gère aujourd'hui qu'une durée, et scelle constatations et rapport ensemble. Le pilote se passe
-donc en une seule épreuve ; séparer les deux temps demanderait un second scellement.
+donc en une seule épreuve ; séparer les deux temps demanderait un second scellement. **Décision
+du 21 décembre 2026 : 8 heures tout compris**, analyse et rapport, soit `--duree-min 480`.
 
 **Relecture.** L'étape 1 (relecture du référentiel et des scénarios par un expert forensic) est
 toujours ouverte. Faire le pilote avant elle est possible, mais une erreur de sujet ne serait alors
@@ -156,6 +157,6 @@ compétent. Le seuil retenu après le pilote reste une décision argumentée, pa
 
 | Point | Avant | Après | Raison |
 | --- | --- | --- | --- |
-| Durée | 480 min (proposition) | | |
+| Durée | 480 min, rapport compris (décidé) | | |
 | Seuil par bloc | 70 % (proposition) | | |
 | Questions modifiées | | | |
