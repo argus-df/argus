@@ -9,9 +9,6 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Projet ARGUS DF" }]
 keywords = ["forensics", "dfir", "digital-forensics", "sleuthkit", "ewf", "timeline"]
 classifiers = [
-    # Verrou : PyPI refuse tout paquet qui porte un classifieur « Private :: ». À retirer le jour où
-    # la publication est décidée (docs/publication-pypi.md).
-    "Private :: Do Not Upload",
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Environment :: X11 Applications :: Qt",

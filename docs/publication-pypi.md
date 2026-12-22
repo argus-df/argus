@@ -1,6 +1,6 @@
 # Publication sur PyPI
 
-**État au 22 décembre 2026 : préparée, rien n'est publié.** Le nom `argus-df` était libre ce jour-là
+**État au 22 décembre 2026 : prête à lancer, rien n'est publié.** Le nom `argus-df` était libre ce jour-là
 sur PyPI, mais il n'est pas réservé : seule une première publication le prend.
 
 ## Ce qu'il faut savoir avant
@@ -11,11 +11,13 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
   scénarios de formation, les corrigés et les docs n'y sont pas ; `scripts/verifier_paquet.py` le
   contrôle.
 
-## Deux verrous
+## Garde-fous
 
-1. Le classifieur `Private :: Do Not Upload` de `pyproject.toml` : PyPI refuse un paquet qui le porte.
-2. `verifier_paquet.py --publication` refuse un paquet sans licence, avec le verrou, ou dont la
-   version n'est pas celle demandée.
+- Rien ne part sans un lancement à la main depuis `main`, puis l'approbation du réviseur.
+- `verifier_paquet.py --publication` refuse un paquet sans licence, avec un fichier ou une commande
+  inattendus, ou dont la version n'est pas celle demandée.
+- Pour bloquer de nouveau toute publication : remettre le classifieur `Private :: Do Not Upload` dans
+  `pyproject.toml`. PyPI refuse un paquet qui le porte, et le contrôle aussi.
 
 ## Marche à suivre
 
@@ -28,16 +30,16 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 3. **Dépôt : fait.** <https://github.com/argus-df/argus>, public depuis le 22 décembre 2026.
 4. **Environnement GitHub `pypi` : fait.** Réviseur requis `zedexfasho`, branche `main` seule. L'offre
    gratuite ne le protège que tant que le dépôt est public.
-5. **Sur PyPI** : créer le compte, activer la double authentification, puis
-   *Publishing → Add a new pending publisher* : projet `argus-df`, propriétaire `argus-df`, dépôt `argus`,
-   workflow `publier-pypi.yml`, environnement `pypi`. Aucun jeton à créer.
-6. **Retirer le verrou** de `pyproject.toml`, pousser, attendre une CI verte.
+5. **PyPI : fait.** Le 22 décembre 2026, le compte `zedexfasho` a déclaré un « pending publisher » :
+   projet `argus-df`, dépôt `argus-df/argus`, workflow `publier-pypi.yml`, environnement `pypi`.
+6. **Verrou retiré : fait.** Attendre une CI verte sur ce commit.
 7. **Lancer** *Actions → Publier sur PyPI → Run workflow* avec le numéro de version, puis approuver.
 
 ## Sécurité
 
 - Aucun secret : l'identité OIDC du job est échangée contre un jeton de quelques minutes.
 - Seul le job `publier` a `id-token: write`, et il n'exécute aucun code du dépôt.
+- Détection de secrets et blocage à l'envoi actifs ; `main` ne peut être ni supprimée ni réécrite.
 - Lancement manuel, depuis `main` seulement. Actions épinglées par SHA.
 - Outils de construction épinglés par empreinte (`packaging/build-constraints.txt`). Pour les mettre à
   jour : `echo hatchling | uv pip compile - --generate-hashes --universal --python-version 3.12 --no-header -o packaging/build-constraints.txt`
