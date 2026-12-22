@@ -37,11 +37,13 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: python3 scripts/verifier_paquet.py paquet --publication "$VERSION"
-      - name: Installation dans un environnement neuf
+      - name: Installation dans un environnement neuf (Python de Kali, puis le plus ancien accepté)
         run: |
-          uv venv --python 3.12 "$RUNNER_TEMP/essai"
-          uv pip install --python "$RUNNER_TEMP/essai" paquet/*.whl
-          "$RUNNER_TEMP/essai/bin/argus-df" --version
+          for v in 3.14 3.12; do
+            uv venv --python "$v" "$RUNNER_TEMP/essai-$v"
+            uv pip install --python "$RUNNER_TEMP/essai-$v" paquet/*.whl
+            "$RUNNER_TEMP/essai-$v/bin/argus-df" --version
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: paquet-pypi

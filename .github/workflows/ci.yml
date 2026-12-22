@@ -335,8 +335,8 @@ jobs:
         run: uv run python scripts/examen_bout_en_bout.py formation-examens
 
   kali:
-    # Kali Linux, cible prioritaire : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
-    # compte ordinaire (« kali »), comme sur un poste Kali, et non sous root.
+    # Kali Linux, environnement de base : conteneur officiel kalilinux/kali-rolling. Tout tourne sous un
+    # compte ordinaire (« kali ») et avec le Python de Kali, comme sur un poste Kali.
     name: Kali Linux (kali-rolling)
     needs: [reference-images, executables, formation, formation-variantes]
     runs-on: ubuntu-latest
@@ -348,14 +348,15 @@ jobs:
       # Compte kali : HOME et cache uv à lui, sans les dossiers de root que setup-uv déclare.
       AS_KALI: >-
         runuser -u kali -- env -u UV_TOOL_DIR -u UV_TOOL_BIN_DIR -u UV_PYTHON_INSTALL_DIR
-        HOME=/home/kali UV_CACHE_DIR=/home/kali/.cache/uv PATH=/usr/local/bin:/usr/bin:/bin UV_PYTHON=3.12
+        HOME=/home/kali UV_CACHE_DIR=/home/kali/.cache/uv PATH=/usr/local/bin:/usr/bin:/bin
+        UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never
     steps:
       - name: Système (paquets Kali, compte kali)
         run: |
           apt-get update
           # Qt (interface graphique) : en plus des bibliothèques déjà demandées sous Ubuntu, glib, absente
           # d'une Kali minimale (conteneur, installation sans bureau).
-          apt-get install -y --no-install-recommends git ca-certificates curl python3 \
+          apt-get install -y --no-install-recommends git ca-certificates curl python3 pipx \
             libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0t64
           useradd -m -s /bin/bash kali
       - name: uv (action épinglée, téléchargement vérifié), copié pour le compte kali
@@ -407,7 +408,7 @@ jobs:
           pattern: formation-examens-*
           path: formation-examens
           merge-multiple: true
-      - run: chown -R kali:kali src-argus archive kali-releve formation-paquets formation-examens
+      - run: mkdir paquet-kali && chown -R kali:kali src-argus archive kali-releve paquet-kali formation-paquets formation-examens
       - name: Bibliothèques système manquantes (Qt et exécutable), relevé sans échec
         run: |
           $AS_KALI bash -c 'cd src-argus && uv sync -q'
@@ -424,6 +425,12 @@ jobs:
       - name: Tests (compte kali)
         working-directory: src-argus
         run: $AS_KALI bash -c 'uv sync && uv run pytest -rs'
+      - name: Installation par pipx, comme sur un poste Kali, puis parcours complet
+        working-directory: src-argus
+        run: |
+          $AS_KALI bash -c 'uv build --wheel --build-constraints packaging/build-constraints.txt --require-hashes -o ../paquet-kali'
+          $AS_KALI bash -c 'pipx install ../paquet-kali/argus_df-*.whl'
+          $AS_KALI bash -c 'uv run python scripts/smoke_dist.py "$HOME/.local/bin" tests/data/disks/disk-mbr.E01' | tee ../kali-releve/pipx.txt
       - name: Exécutable Linux sur Kali (empreinte, puis parcours complet sur le disque MBR)
         working-directory: archive
         run: |

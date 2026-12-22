@@ -4,9 +4,17 @@
 
 ARGUS DF (Digital Forensics) est le démonstrateur d'une plateforme d'investigation numérique : dossiers d'enquête,
 preuves avec chaîne de conservation, analyse disque, récupération, chronologie
-et rapports, sous Windows et Linux.
+et rapports signés.
 
-## Démarrer
+**Environnement de base : Kali Linux**, avec son propre Python. ARGUS DF tourne aussi sur les autres Linux
+et sous Windows.
+
+- [Toutes les commandes (PDF)](docs/ARGUS-DF-commandes.pdf)
+- [Installer sur Kali](docs/kali.md)
+- [Feuille de route](docs/feuille-de-route.md) : artefacts Windows, acquisition, déchiffrement, mots de passe,
+  mémoire vive, réseau, mobile. Aucun de ces modules n'existe encore.
+
+## Développer
 
 ```
 uv sync
@@ -38,7 +46,7 @@ indiquée.
 - Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).
 - Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR ; nom ARGUS DF et commande `argus-df` : [docs/distribution.md](docs/distribution.md).
 - Publication sur PyPI (`argus-df`) — prête, sans jeton ; rien n'est encore publié : [docs/publication-pypi.md](docs/publication-pypi.md).
-- Kali Linux 2026.4 — tests, exécutable et validation NIST vérifiés en CI dans le conteneur officiel, sous un compte ordinaire : [docs/kali.md](docs/kali.md).
+- Kali Linux, environnement de base — tests avec le Python de Kali, installation par pipx, exécutable et validation NIST vérifiés en CI dans le conteneur officiel, sous un compte ordinaire : [docs/kali.md](docs/kali.md).
 - Validation de la récupération sur 10 images NIST CFReDS (réussites, 4 faux intacts trouvés puis corrigés, écarts, limites) : [docs/validation-recuperation.md](docs/validation-recuperation.md).
 - Formation certifiante : référentiel de compétences, trois scénarios d'exercice (FAT32, NTFS, ext4) et leur corrigé de référence résolu avec ARGUS DF, en attente de relecture par un expert forensic (étape 1) ; mode exercice `argus-df exercice` : paquet à vérité terrain chiffrée, dépôt scellé, correction par bloc identique sous Ubuntu, Windows et Kali (étape 2) ; examen `argus-df examen` : une variante par candidat tirée d'un secret, session chronométrée, rendu signé et vérifié, 20 variantes corrigées juste à chaque modification (étape 3) : [formation/](formation/README.md).
 

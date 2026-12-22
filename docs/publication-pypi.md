@@ -26,7 +26,7 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
    Qt et libewf (LGPL) : les licences tierces y sont jointes, dans `_internal/*.dist-info`.
 2. **Anciennes commandes : fait.** `argus` et `argus-gui` sont retirées depuis le 22 décembre 2026 ; le
    contrôle du paquet refuse leur retour. Le module Python s'appelle toujours `argus`, comme celui
-   d'un autre paquet PyPI : installer ARGUS DF dans son propre environnement (`uv tool install`).
+   d'un autre paquet PyPI : installer ARGUS DF dans son propre environnement (`pipx install`).
 3. **Dépôt : fait.** <https://github.com/argus-df/argus>, public depuis le 22 décembre 2026.
 4. **Environnement GitHub `pypi` : fait.** Réviseur requis `zedexfasho`, branche `main` seule. L'offre
    gratuite ne le protège que tant que le dépôt est public.
@@ -50,6 +50,9 @@ Paquet installé dans un environnement neuf sous Windows, Ubuntu 24.04 et Kali, 
 de `scripts/smoke_dist.py` (dossier, analyse, récupération, chronologie, rapport signé, interface) :
 conforme sur les trois. L'archive source s'installe aussi sous Ubuntu et Kali. Le workflow lui-même n'a
 jamais tourné.
+
+Le même jour, la suite complète (607 tests) est passée sur Kali avec son Python 3.14, et sous Windows avec
+Python 3.12 et 3.13. Installé par pipx sur Kali, le paquet réussit le même parcours.
 
 L'essai a révélé un défaut, corrigé : installée par pip sous Windows, la commande n'écrivait pas en
 UTF-8 quand sa sortie était redirigée.

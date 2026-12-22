@@ -1,16 +1,36 @@
-# Kali Linux
+# Kali Linux, environnement de base
 
-**Résultat :** ARGUS DF fonctionne sur Kali Linux 2026.4 (kali-rolling). C'est vérifié à chaque poussée
-par le job « Kali Linux (kali-rolling) » de la CI, dans le conteneur officiel
-`kalilinux/kali-rolling`. Tout s'exécute sous un compte ordinaire, `kali`, et non sous root.
+ARGUS DF est conçu pour Kali Linux et s'y exécute avec le Python du système. Les autres Linux et Windows
+restent pris en charge.
 
-| Vérification | Résultat (run GitHub Actions 50051156851, 17 décembre 2026) |
+Le job « Kali Linux (kali-rolling) » de la CI le vérifie à chaque poussée, dans le conteneur officiel
+`kalilinux/kali-rolling`, sous un compte ordinaire (`kali`) et non sous root : suite de tests, installation
+par pipx, exécutable Linux, exercices, examen et validation NIST.
+
+| Vérification | Résultat |
 | --- | --- |
-| Suite de tests (Python 3.12.16 installé par uv) | 456 réussis sur 456, aucun ignoré |
-| Exécutable Linux construit sous Ubuntu, lancé sur Kali | Empreinte SHA-256 vérifiée. Parcours complet sur le disque MBR conforme : 2 partitions, 114 entrées, 364 événements, rapport signé puis vérifié. Interface lancée sans écran. |
-| Validation NIST CFReDS (10 images) | Les 94 verdicts sont identiques à la référence : 0 faux intact, 10 images inchangées |
+| Suite de tests, Python 3.14.11 de Kali | 607 réussis sur 607, aucun ignoré (essai local, 22 décembre 2026) |
+| Installation par pipx, Python 3.14.11 de Kali | Parcours complet sur le disque MBR conforme : 2 partitions, 114 entrées, 364 événements, rapport signé puis vérifié. Interface lancée sans écran (essai local, 22 décembre 2026). |
+| Exécutable Linux construit sous Ubuntu, lancé sur Kali | Empreinte SHA-256 vérifiée, même parcours conforme (CI, run 51072162109, 22 décembre 2026) |
+| Validation NIST CFReDS (10 images) | Aucun écart avec la référence de 94 verdicts (même run, Python 3.12) |
 
 ## Installer
+
+### Avec pipx (recommandé)
+
+Dès la première publication sur PyPI :
+
+```
+sudo apt install pipx
+pipx ensurepath
+pipx install argus-df
+```
+
+Ouvrez un nouveau terminal, puis lancez `argus-df --version`.
+
+pipx place ARGUS DF dans son propre environnement et utilise le Python 3.14 de Kali. Les dépendances
+natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées : aucun compilateur n'est
+nécessaire. Sur une Kali minimale, voir plus bas les bibliothèques de l'interface graphique.
 
 ### Archive autonome (sans Python)
 
@@ -45,14 +65,12 @@ refuse de démarrer avec « could not load the Qt platform plugin "xcb" », inst
 
 ```
 sudo apt install git libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0t64
-git clone <dépôt> && cd argus
+git clone https://github.com/argus-df/argus && cd argus
 uv sync
 uv run argus-df --help
 ```
 
-uv installe lui-même Python 3.12, la version qu'exige ARGUS DF. Il ne touche pas au Python 3.14 de
-Kali. Les dépendances natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées
-pour x86_64 comme pour arm64 : aucun compilateur n'est nécessaire.
+Sur Kali, uv utilise le Python 3.14 du système.
 
 ## Nom de la commande sur Kali
 
@@ -68,7 +86,7 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
 
 | Paquet Kali | Version | Pour ARGUS DF |
 | --- | --- | --- |
-| `python3` | 3.14.10 | ARGUS DF exige aujourd'hui 3.12 (`>=3.12,<3.13`). Un `.deb` imposera de valider 3.14. |
+| `python3` | 3.14.10 (3.14.11 le 22 décembre) | Validé : ARGUS DF accepte Python 3.12 à 3.14. |
 | `sleuthkit` | 4.15.0 | Même version de TSK que celle de pytsk3. Les outils `fls` et `icat` peuvent servir de contre-expertise sur Kali. |
 | `python3-tsk` | 20250801 | Utilisable, à valider. |
 | `python3-libewf` | 20140816 | **Trop ancien** : il faudrait mettre ce paquet à jour ou embarquer libewf-python. |
@@ -82,7 +100,7 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
 - **Conteneur.** Les essais tournent dans le conteneur Kali, pas sur une installation complète avec
   bureau (métapaquet `kali-linux-default`).
 - **Interface.** Elle est essayée sans écran, jamais sur un affichage X11 ou Wayland réel.
-- **Python.** Les essais utilisent le Python 3.12 apporté par uv, pas le Python 3.14 du système.
+- **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
 - **Paquet.** Il n'existe pas encore de paquet `.deb`.
 - **Bibliothèques absentes.** Le relevé `ldd` du job liste de nombreuses bibliothèques absentes.
   Presque toutes concernent des modules Qt qu'ARGUS DF ne charge pas (WebEngine, pilotes SQL,
