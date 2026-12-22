@@ -59,9 +59,8 @@ pour x86_64 comme pour arm64 : aucun compilateur n'est nécessaire.
 Utilisez **`argus-df`**. Kali fournit le paquet `argus-server` (version 2:5.0.2-3, analyse de flux
 réseau), qui installe `/usr/sbin/argus`.
 
-Une installation par pip crée aussi l'alias `argus`, conservé pour la transition. Si `argus-server`
-est installé, c'est l'ordre du `PATH` qui décide quel `argus` est lancé. Un futur paquet Debian ou
-Kali ne fournira jamais de commande `argus`.
+ARGUS DF n'installe aucune commande `argus`, ni par pip ni dans un futur paquet Debian ou Kali : il
+cohabite donc avec `argus-server`.
 
 ## Ce que Kali 2026.4 propose déjà (relevé du 17 décembre 2026)
 

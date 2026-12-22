@@ -19,6 +19,7 @@ from pathlib import Path
 
 VERROU = "Private :: Do Not Upload"
 EXTENSIONS = (".py", ".mako")
+COMMANDES = {"argus-df", "argus-df-gui"}  # jamais `argus` : conflit avec argus-server (Debian, Kali)
 SECRETS = re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|pypi-[A-Za-z0-9_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_")
 
 
@@ -64,6 +65,9 @@ def defauts(w: dict[str, bytes], s: dict[str, bytes], publication: str | None) -
     version = re.search(rb'__version__ = "([^"]+)"', w.get("argus/__init__.py", b""))
     if not version or version[1].decode() != m["Version"]:
         d.append(f"version différente entre pyproject.toml ({m['Version']}) et argus.__version__")
+    entrees = next((c for n, c in w.items() if n.endswith(".dist-info/entry_points.txt")), b"").decode()
+    if (commandes := set(re.findall(r"^([\w.-]+)\s*=", entrees, re.M))) != COMMANDES:
+        d.append(f"commandes installées inattendues : {', '.join(sorted(commandes)) or 'aucune'}")
     if publication is not None:
         if m["Version"] != publication:
             d.append(f"version demandée {publication}, version construite {m['Version']}")

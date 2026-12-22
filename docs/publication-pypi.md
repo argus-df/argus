@@ -22,9 +22,9 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 1. **Licence : fait.** Apache 2.0, choisie le 22 décembre 2026 (`LICENSE`, `NOTICE`, `pyproject.toml`).
    Compatible avec les dépendances, que pip installe séparément. Les archives PyInstaller, elles,
    embarquent Qt et libewf (LGPL) : y joindre les licences tierces avant de les distribuer au public.
-2. **Décider du sort des alias `argus` et `argus-gui`.** `argus` est aussi un paquet PyPI (calibration
-   3D) et une commande de Debian et Kali. Personne n'a encore installé ARGUS DF par pip : les retirer
-   avant la première version publique ne gênerait personne.
+2. **Anciennes commandes : fait.** `argus` et `argus-gui` sont retirées depuis le 22 décembre 2026 ; le
+   contrôle du paquet refuse leur retour. Le module Python s'appelle toujours `argus`, comme celui
+   d'un autre paquet PyPI : installer ARGUS DF dans son propre environnement (`uv tool install`).
 3. **Fixer l'emplacement du dépôt** (compte actuel ou organisation `argus-df`) et le rendre public.
    PyPI lie la publication au propriétaire et au nom du dépôt.
 4. **Sur GitHub**, *Settings → Environments* : créer `pypi`, avec un réviseur requis et la seule

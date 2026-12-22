@@ -39,13 +39,10 @@ dependencies = [
 
 [project.scripts]
 argus-df = "argus.cli.main:principal"
-# Ancien nom, gardé pour la transition (installations pip et Windows seulement :
-# Debian et Kali ont déjà une commande /usr/sbin/argus, paquet argus-server).
-argus = "argus.cli.main:principal"
+# Jamais de commande `argus` : Debian et Kali en ont déjà une (/usr/sbin/argus, paquet argus-server).
 
 [project.gui-scripts]
 argus-df-gui = "argus.gui.app:main"
-argus-gui = "argus.gui.app:main"  # ancien nom, transition
 
 [dependency-groups]
 dev = [

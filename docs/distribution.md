@@ -100,7 +100,7 @@ analyse de flux réseau, dont `argus-server` installe `/usr/sbin/argus`).
 | Ligne de commande | `argus-df` |
 | Interface graphique | `argus-df-gui` |
 | Exécutables PyInstaller et artefacts CI | `argus-df`, `argus-df-gui`, `argus-df-<version>-<plateforme>` |
-| Ancien nom, installation pip | `argus` et `argus-gui` restent des alias, pour la transition |
+| Ancien nom | les alias `argus` et `argus-gui` sont retirés depuis le 22 décembre 2026, avant toute publication |
 | Futur paquet Debian ou Kali | **jamais** de commande `argus` : elle entrerait en conflit avec `argus-server` |
 
 Ce qui **ne change pas**, volontairement :
