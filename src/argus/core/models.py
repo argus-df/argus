@@ -354,3 +354,48 @@ class Report(Base):
     json_sha256: Mapped[str | None] = mapped_column(String(64), default=None)
     signature: Mapped[str | None] = mapped_column(String(128), default=None)
     key_fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+# --- Phase 6 : artefacts Windows (registre, navigateurs) -------------------------------
+
+
+class ArtifactRun(Base):
+    """Une passe d'extraction d'artefacts sur la dernière analyse d'une preuve.
+
+    Comme l'analyse et la récupération, elle commence par recalculer l'empreinte
+    de l'image (EF-12). Lecture seule : rien n'est écrit dans l'image.
+    """
+
+    __tablename__ = "artifact_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[str] = mapped_column(String(32))
+    finished_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | terminee | echec
+    image_sha256: Mapped[str] = mapped_column(String(64))
+    argus_version: Mapped[str] = mapped_column(String(32))
+    regipy_version: Mapped[str] = mapped_column(String(32))
+    summary: Mapped[str] = mapped_column(Text, default="{}")  # JSON : décomptes par famille
+    errors: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON
+
+
+class ArtifactRecord(Base):
+    """Un artefact extrait d'un hive de registre ou d'une base de navigateur.
+
+    Modèle volontairement générique (EVTX, réseau… viendront s'y ranger) : une
+    famille, un sujet, un libellé, une valeur, et au plus un horodatage UTC.
+    """
+
+    __tablename__ = "artifact_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("artifact_runs.id"), index=True)
+    source_file_id: Mapped[int] = mapped_column(ForeignKey("files.id"))  # hive ou base d'origine
+    family: Mapped[str] = mapped_column(String(16))  # systeme | usb | execution | compte | navigation | telechargement
+    subject: Mapped[str] = mapped_column(Text)  # clé/chemin logique (GUID d'une clé USB, URL…)
+    label: Mapped[str] = mapped_column(Text, default="")  # nom lisible
+    value: Mapped[str] = mapped_column(Text, default="")
+    ts_ns: Mapped[int | None] = mapped_column(BigInteger, default=None, index=True)  # UTC, ns depuis 1970
+    ts_kind: Mapped[str | None] = mapped_column(String(24), default=None)  # premiere_connexion | derniere_execution | visite | fin_telechargement
+    confidence: Mapped[str | None] = mapped_column(String(8), default=None)  # elevee | moyenne | faible
+    detail: Mapped[str] = mapped_column(Text, default="{}")  # JSON : champs bruts, hive d'origine

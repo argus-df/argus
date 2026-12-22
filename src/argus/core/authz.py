@@ -68,6 +68,10 @@ CASE_ACTIONS: dict[str, int] = {
     "timeline.build": Level.TECHNICIEN,
     "timeline.view": Level.TECHNICIEN,
     "timeline.export": Level.TECHNICIEN,
+    # Phase 6 : extraire et consulter les artefacts Windows (registre, navigateurs)
+    "artefacts.extract": Level.TECHNICIEN,
+    "artefacts.view": Level.TECHNICIEN,
+    "artefacts.export": Level.TECHNICIEN,
     # Phase 5 : établir et signer un rapport (L3), consulter la liste des rapports (L2)
     "report.generate": Level.EXPERT,
     "report.list": Level.TECHNICIEN,
@@ -81,7 +85,7 @@ ADMIN_CASE_ACTIONS = {"case.show", "audit.case", "case.close.approve"}
 
 # Actions qui modifient un dossier : interdites une fois le dossier clôturé.
 WRITE_ACTIONS = {
-    "evidence.add", "evidence.analyze", "evidence.recover", "timeline.build",
+    "evidence.add", "evidence.analyze", "evidence.recover", "artefacts.extract", "timeline.build",
     "case.assign", "case.close.request", "case.close.approve",
 }  # fmt: skip
 

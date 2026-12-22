@@ -16,12 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests" / "data"
 
 
-def _load_generator():
-    spec = importlib.util.spec_from_file_location("make_fat16_image", ROOT / "scripts" / "make_fat16_image.py")
+def _load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _load_generator():
+    return _load_script("make_fat16_image")
 
 
 @pytest.fixture(scope="session")
@@ -31,6 +35,41 @@ def fat16(tmp_path_factory) -> tuple[Path, dict]:
     _load_generator().main(out)
     truth = json.loads((out / "fat16.truth.json").read_text(encoding="utf-8"))
     return out / "fat16.raw", truth
+
+
+@pytest.fixture(scope="session")
+def navigateurs(tmp_path_factory) -> tuple[Path, dict]:
+    """Bases Chrome/Edge et Firefox générées à la volée, avec leur vérité terrain."""
+    out = tmp_path_factory.mktemp("navigateurs")
+    _load_script("make_navigateurs").main(out)
+    truth = json.loads((out / "navigateurs.truth.json").read_text(encoding="utf-8"))
+    return out, truth
+
+
+# Hives de registre : bâtis avec hivex en CI (étape « Hives de registre » du job
+# reference-images), livrés avec le corpus sous tests/data/disks/hives/, puis lus
+# par regipy (pur Python) partout — Windows compris. Là où ils manquent, on peut les
+# bâtir à la volée si hivex est présent (Linux) ; sinon les tests sont ignorés.
+HIVES = DATA / "disks" / "hives"
+HAS_HIVES = (HIVES / "hives.truth.json").is_file()
+HAS_HIVEX = importlib.util.find_spec("hivex") is not None
+needs_registry = pytest.mark.skipif(
+    not (HAS_HIVES or HAS_HIVEX),
+    reason="hives de registre absents et hivex indisponible (bâtis en CI sous Linux)",
+)
+
+
+@pytest.fixture(scope="session")
+def hives(tmp_path_factory) -> tuple[Path, dict]:
+    """Hives SOFTWARE/SYSTEM/SAM/NTUSER.DAT et leur vérité terrain.
+
+    Livrés avec le corpus s'ils existent ; sinon bâtis à la volée avec hivex.
+    """
+    if HAS_HIVES:
+        return HIVES, json.loads((HIVES / "hives.truth.json").read_text(encoding="utf-8"))
+    out = tmp_path_factory.mktemp("hives")
+    truth = _load_script("make_registry_hives").build(out)
+    return out, truth
 
 
 def ewf_images() -> list[Path]:

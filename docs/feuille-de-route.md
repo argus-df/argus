@@ -1,7 +1,9 @@
 # Feuille de route
 
-**Rien de ce qui est décrit ici n'existe encore.** ARGUS DF 0.1.0 part d'une image disque déjà acquise et
-en clair. Ces modules entrent dans la cible de l'outil depuis le 22 décembre 2026, dans cet ordre.
+ARGUS DF 0.1.0 part d'une image disque déjà acquise et en clair. Ces modules entrent dans la cible de
+l'outil depuis le 22 décembre 2026, dans cet ordre. **Le premier (registre et navigateurs) est livré**
+(voir [phase6.md](phase6.md) et son [dossier de validation](validation-artefacts.md)) ; le reste est encore
+à faire.
 
 Le principe reste celui d'ARGUS DF : ne pas réécrire des outils éprouvés, mais les piloter avec ce qui leur
 manque, c'est-à-dire un dossier, un mandat, une habilitation, un journal et un rapport signé. Kali Linux les
@@ -9,7 +11,7 @@ fournit presque tous, d'où son rôle d'environnement de base.
 
 | Ordre | Module | Ce qu'il apporterait | Outils dans Kali (relevé du 22 décembre 2026) |
 | --- | --- | --- | --- |
-| 1 | Artefacts Windows : registre, navigateurs, journaux EVTX | Programmes lancés, clés USB branchées, sessions, historique et téléchargements, versés dans la chronologie | `regripper`, `libregf-utils`, `libevtx-utils`, `libesedb-utils`, `plaso` |
+| 1 ✅ | Artefacts Windows : registre et navigateurs (**livré**) ; journaux EVTX (à venir) | Programmes lancés, clés USB branchées, comptes, historique et téléchargements, versés dans la chronologie | `regipy` (embarqué), `libregf-utils`, `libevtx-utils`, `libesedb-utils`, `plaso` |
 | 2 | Acquisition d'un disque physique | Image E01 ou RAW avec empreintes et état du disque, enregistrée d'office comme preuve | `ewf-tools`, `dc3dd`, `guymager`, `hdparm`, `smartmontools` |
 | 3 | Déchiffrement : BitLocker, LUKS | Ouverture en lecture seule d'un volume dont on détient le mot de passe ou la clé de récupération | `dislocker`, `libbde-utils`, `cryptsetup-bin` |
 | 4 | Mots de passe et empreintes | Recherche hors ligne sur des empreintes extraites d'une preuve du dossier | `john`, `hashcat` |

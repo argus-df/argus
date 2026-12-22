@@ -33,12 +33,16 @@ SOURCE_SI = "SI"  # NTFS, attribut $STANDARD_INFORMATION
 SOURCE_FN = "FN"  # NTFS, attribut $FILE_NAME
 SOURCE_FS = "FS"  # autres systèmes de fichiers
 SOURCE_RECYCLE = "CORBEILLE"
-SOURCES = (SOURCE_SI, SOURCE_FN, SOURCE_FS, SOURCE_RECYCLE)
+SOURCE_REGISTRE = "REGISTRE"  # artefact du registre Windows (phase 6)
+SOURCE_NAVIGATEUR = "NAVIGATEUR"  # artefact de navigateur (phase 6)
+SOURCES = (SOURCE_SI, SOURCE_FN, SOURCE_FS, SOURCE_RECYCLE, SOURCE_REGISTRE, SOURCE_NAVIGATEUR)
 SOURCE_LABELS = {
     SOURCE_SI: "NTFS $STANDARD_INFORMATION",
     SOURCE_FN: "NTFS $FILE_NAME",
     SOURCE_FS: "système de fichiers",
     SOURCE_RECYCLE: "corbeille Windows ($I)",
+    SOURCE_REGISTRE: "registre Windows",
+    SOURCE_NAVIGATEUR: "navigateur",
 }
 
 

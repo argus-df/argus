@@ -33,6 +33,7 @@ GROUPES = [
     ("user", "Comptes", "Réservé à l'administrateur."),
     ("case", "Dossiers d'enquête", "Un dossier, ses affectations et sa clôture à deux personnes."),
     ("evidence", "Preuves, analyse et récupération", "De l'enregistrement d'une image disque à l'extraction d'un fichier."),
+    ("artefacts", "Artefacts Windows", "Registre (système, clés USB, programmes exécutés, comptes) et navigateurs."),
     ("timeline", "Chronologie", "Les horodatages de toutes les preuves d'un dossier, dans un même fuseau."),
     ("report", "Rapports signés", "Rapport PDF signé Ed25519, vérifiable par un tiers."),
     ("audit", "Journal d'audit", "Chaque opération y est inscrite et chaînée à la précédente."),
@@ -73,6 +74,10 @@ COMMANDES: dict[str, tuple[str, str]] = {
     "evidence carved": ("evidence.browse", "argus-df evidence carved CASE-2026-001 E-01 --etat recupere"),
     "evidence extract-carved": ("evidence.extract", "argus-df evidence extract-carved CASE-2026-001 E-01 7 --vers ~/extraits"),
     "evidence recycle-bin": ("evidence.browse", "argus-df evidence recycle-bin CASE-2026-001 E-01"),
+    "artefacts extract": ("artefacts.extract", "argus-df artefacts extract CASE-2026-001 E-01"),
+    "artefacts registre": ("artefacts.view", "argus-df artefacts registre CASE-2026-001 E-01 --famille usb"),
+    "artefacts navigateurs": ("artefacts.view", "argus-df artefacts navigateurs CASE-2026-001 E-01 --type telechargement"),
+    "artefacts export": ("artefacts.export", "argus-df artefacts export CASE-2026-001 E-01 --vers artefacts.json"),
     "timeline build": ("timeline.build", "argus-df timeline build CASE-2026-001 --tz Africa/Dakar"),
     "timeline show": ("timeline.view", "argus-df timeline show CASE-2026-001 --depuis 2026-11-01 --jusqua 2026-11-30 --type suppression"),
     "timeline export": ("timeline.export", "argus-df timeline export CASE-2026-001 --vers chronologie.csv --supprimes"),
@@ -244,9 +249,10 @@ def fiche(c: Commande, st) -> KeepTogether:
 ENQUETE = [
     ("1. Préparer (administrateur)", ["user add ope1", "user add tech1", "user add expert1", "case create", "case assign"]),
     ("2. Enregistrer la preuve (L1)", ["evidence add", "evidence verify"]),
-    ("3. Analyser et récupérer (L2)", ["evidence analyze", "evidence files", "evidence recover", "evidence deleted", "evidence extract"]),
-    ("4. Reconstituer les faits (L2)", ["timeline build", "timeline show"]),
-    ("5. Conclure (L3)", ["report generate", "report verify", "audit seal", "case close"]),
+    ("3. Analyser et récupérer (L2)", ["evidence analyze", "evidence files", "evidence recover", "evidence extract"]),
+    ("4. Extraire les artefacts (L2)", ["artefacts extract", "artefacts registre", "artefacts navigateurs"]),
+    ("5. Reconstituer les faits (L2)", ["timeline build", "timeline show"]),
+    ("6. Conclure (L3)", ["report generate", "report verify", "audit seal", "case close"]),
 ]
 
 

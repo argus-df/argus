@@ -45,6 +45,7 @@ indiquée.
 - Phase 3 — récupération (fichiers supprimés, carving, corbeille Windows) : [docs/phase3.md](docs/phase3.md).
 - Phase 4 — chronologie (UTC, fuseau déclaré, filtres, export CSV) : [docs/phase4.md](docs/phase4.md).
 - Phase 5 — rapports signés (PDF, données JSON, signature Ed25519, vérification) : [docs/phase5.md](docs/phase5.md).
+- Module 1 — artefacts Windows : registre (système, clés USB, programmes exécutés, comptes) et navigateurs (historique, téléchargements), versés dans la chronologie : [docs/phase6.md](docs/phase6.md), validation [docs/validation-artefacts.md](docs/validation-artefacts.md).
 - Interface graphique (EF-61) — dossiers, explorateur, détail hexadécimal, chronologie, rapports : [docs/gui.md](docs/gui.md).
 - Distribution — un exécutable par système (PyInstaller), essayé en CI sur le disque MBR ; nom ARGUS DF et commande `argus-df` : [docs/distribution.md](docs/distribution.md).
 - Publication sur PyPI — [`argus-df` 0.1.0](https://pypi.org/project/argus-df/), en ligne depuis le 22 décembre 2026, publiée sans jeton (Trusted Publishing) : [docs/publication-pypi.md](docs/publication-pypi.md).

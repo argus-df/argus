@@ -30,6 +30,7 @@ from argus.formation import promotion as promotion_mod
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
 from argus.services import exam as exam_service
 from argus.services import exercise as exercise_service
+from argus.services import artefacts as artefacts_service
 from argus.services import recovery as recovery_service
 from argus.services import report as report_service
 from argus.services import timeline as timeline_service
@@ -41,11 +42,13 @@ evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
 audit_app = typer.Typer(help="Journal d'audit.", no_args_is_help=True)
 report_app = typer.Typer(help="Rapports d'expertise signés.", no_args_is_help=True)
 timeline_app = typer.Typer(help="Chronologie du dossier (horodatages des systèmes de fichiers).", no_args_is_help=True)
+artefacts_app = typer.Typer(help="Artefacts Windows : registre et navigateurs.", no_args_is_help=True)
 app.add_typer(user_app, name="user")
 app.add_typer(case_app, name="case")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(audit_app, name="audit")
 app.add_typer(timeline_app, name="timeline")
+app.add_typer(artefacts_app, name="artefacts")
 app.add_typer(report_app, name="report")
 exercise_app = typer.Typer(help="Formation : exercices, dépôt des réponses et correction.", no_args_is_help=True)
 app.add_typer(exercise_app, name="exercice")
@@ -740,6 +743,97 @@ def evidence_recycle_bin(number: str, label: str, as_json: JsonOpt = False) -> N
     console.print(f"{len(rows)} élément(s) dans la corbeille")
 
 
+# --- Artefacts Windows (phase 6) ---------------------------------------------
+
+FAMILLE_LABELS = {
+    "systeme": "Système", "usb": "Clé USB", "execution": "Exécution", "compte": "Compte",
+    "navigation": "Navigation", "telechargement": "Téléchargement",
+}  # fmt: skip
+
+
+def artefact_row(r) -> dict:
+    return {
+        "famille": r.family, "sujet": r.subject, "libelle": r.label, "valeur": r.value,
+        "horodatage_utc": clock.iso_ns(r.ts_ns) if r.ts_ns is not None else None,
+        "nature": r.ts_kind, "confiance": r.confidence, "detail": json.loads(r.detail),
+    }  # fmt: skip
+
+
+@artefacts_app.command("extract")
+@handle_errors
+def artefacts_extract(number: str, label: str) -> None:
+    """Revérifie l'image, puis extrait les artefacts du registre et des navigateurs."""
+    with open_db() as db:
+        run = artefacts_service.extract(db, current_actor(db), number, label)
+    counts = json.loads(run.summary)
+    total = sum(counts.values())
+    console.print(f"[green]Extraction {run.id} terminée[/green] : empreinte revérifiée, {total} artefact(s).")
+    for fam in ("systeme", "usb", "execution", "compte", "navigation", "telechargement"):
+        if counts.get(fam):
+            console.print(f"  {FAMILLE_LABELS[fam]} : {counts[fam]}")
+    errors = json.loads(run.errors)
+    if errors:
+        console.print(f"[yellow]{len(errors)} source(s) illisible(s) :[/yellow] " + " ; ".join(errors[:5]))
+
+
+def _artefacts_table(rows: list[dict], run_id: int, titre: str) -> None:
+    table = Table("Famille", "Sujet", "Libellé", "Valeur", "Horodatage (UTC)", "Conf.")
+    for r in rows:
+        table.add_row(
+            FAMILLE_LABELS.get(r["famille"], r["famille"]), escape(r["sujet"]), escape(r["libelle"]),
+            escape(r["valeur"]), (r["horodatage_utc"] or "")[:19], r["confiance"] or "",
+        )  # fmt: skip
+    console.print(table)
+    console.print(f"{len(rows)} {titre} — extraction {run_id}")
+
+
+@artefacts_app.command("registre")
+@handle_errors
+def artefacts_registre(
+    number: str,
+    label: str,
+    famille: Annotated[str | None, typer.Option(help="systeme, usb, execution ou compte.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Artefacts du registre Windows : système, clés USB, programmes exécutés, comptes."""
+    with open_db() as db:
+        run, records = artefacts_service.registre_records(db, current_actor(db), number, label, famille)
+    rows = [artefact_row(r) for r in records]
+    if as_json:
+        return emit_json(rows)
+    _artefacts_table(rows, run.id, "artefact(s) du registre")
+
+
+@artefacts_app.command("navigateurs")
+@handle_errors
+def artefacts_navigateurs(
+    number: str,
+    label: str,
+    type_: Annotated[str | None, typer.Option("--type", help="navigation ou telechargement.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Artefacts des navigateurs : historique de visites et téléchargements (Chrome/Edge, Firefox)."""
+    with open_db() as db:
+        run, records = artefacts_service.navigateur_records(db, current_actor(db), number, label, type_)
+    rows = [artefact_row(r) for r in records]
+    if as_json:
+        return emit_json(rows)
+    _artefacts_table(rows, run.id, "artefact(s) de navigation")
+
+
+@artefacts_app.command("export")
+@handle_errors
+def artefacts_export(
+    number: str,
+    label: str,
+    vers: Annotated[Path, typer.Option(help="Fichier JSON à créer.")],
+) -> None:
+    """Exporte tous les artefacts d'une preuve en JSON reproductible."""
+    with open_db() as db:
+        dest = artefacts_service.export(db, current_actor(db), number, label, vers)
+    console.print(f"Artefacts exportés : {dest}")
+
+
 # --- Chronologie (phase 4) ---------------------------------------------------
 
 TzOpt = Annotated[str | None, typer.Option("--tz", help="Fuseau d'affichage (IANA), par défaut celui de la construction.")]
@@ -748,7 +842,7 @@ UntilOpt = Annotated[str | None, typer.Option("--jusqua", help="Fin incluse, mê
 TypeOpt = Annotated[list[str] | None, typer.Option("--type", help="m, a, c, b ou suppression ; répétable.")]
 PathOpt = Annotated[str | None, typer.Option("--chemin", help="Chemin : texte contenu, ou motif avec * et ?.")]
 EvidenceOpt = Annotated[str | None, typer.Option("--preuve", help="Une seule preuve (E-01...).")]
-SourceOpt = Annotated[list[str] | None, typer.Option("--source", help="SI, FN, FS ou CORBEILLE ; répétable.")]
+SourceOpt = Annotated[list[str] | None, typer.Option("--source", help="SI, FN, FS, CORBEILLE, REGISTRE ou NAVIGATEUR ; répétable.")]
 DeletedOpt = Annotated[bool, typer.Option("--supprimes", help="Seulement les entrées supprimées.")]
 
 

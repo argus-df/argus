@@ -27,7 +27,8 @@ from argus.core import clock
 from argus.core.authz import Actor
 from argus.core.errors import NotFound, ValidationError
 from argus.core.models import (
-    Analysis, Case, Evidence, FileRecord, PartitionRecord, RecycleEntry, Recovery, Timeline, TimelineEvent,
+    Analysis, ArtifactRecord, ArtifactRun, Case, Evidence, FileRecord, PartitionRecord, RecycleEntry, Recovery,
+    Timeline, TimelineEvent,
 )  # fmt: skip
 from argus.core.operations import operation
 from argus.forensics import timeline as tl
@@ -55,6 +56,42 @@ def _latest_recovery(db: Session, analysis: Analysis) -> Recovery | None:
     return db.scalar(
         select(Recovery).where(Recovery.analysis_id == analysis.id, Recovery.status == "terminee").order_by(Recovery.id.desc()).limit(1)
     )
+
+
+def _latest_artifact_run(db: Session, analysis: Analysis) -> ArtifactRun | None:
+    return db.scalar(
+        select(ArtifactRun).where(ArtifactRun.analysis_id == analysis.id, ArtifactRun.status == "terminee").order_by(ArtifactRun.id.desc()).limit(1)
+    )
+
+
+# Familles d'artefacts du registre -> SOURCE_REGISTRE ; des navigateurs -> SOURCE_NAVIGATEUR.
+_ARTIFACT_SOURCE = {
+    "systeme": tl.SOURCE_REGISTRE, "usb": tl.SOURCE_REGISTRE, "execution": tl.SOURCE_REGISTRE,
+    "compte": tl.SOURCE_REGISTRE, "navigation": tl.SOURCE_NAVIGATEUR, "telechargement": tl.SOURCE_NAVIGATEUR,
+}  # fmt: skip
+
+
+def _artifact_events(db: Session, run: ArtifactRun, label: str, parts: dict[int, PartitionRecord]) -> list[dict]:
+    """Un événement ponctuel (« .... ») par artefact horodaté de la dernière extraction."""
+    out = []
+    rows = db.scalars(
+        select(ArtifactRecord).where(ArtifactRecord.run_id == run.id, ArtifactRecord.ts_ns.is_not(None))
+    )
+    for rec in rows:
+        source = _ARTIFACT_SOURCE.get(rec.family, tl.SOURCE_REGISTRE)
+        src_file = db.get(FileRecord, rec.source_file_id)
+        part = parts.get(src_file.partition_id) if src_file else None
+        detail = f"{rec.label} : {rec.value}".strip(" :") if rec.value else rec.label
+        out.append(
+            dict(
+                ts_ns=rec.ts_ns, macb="....", source=source, evidence_label=label,
+                partition_addr=part.addr if part else -1, fs_type=part.fs_type if part else None,
+                file_id=rec.source_file_id, inode=src_file.inode if src_file else "",
+                path=rec.subject, deleted=False, size=0, mode="", uid=0, gid=0, local_time=False,
+                description=detail,
+            )  # fmt: skip
+        )
+    return out
 
 
 def _events_for_record(rec: FileRecord, part: PartitionRecord, label: str, source_tz: ZoneInfo) -> list[dict]:
@@ -127,9 +164,13 @@ def build(
             recovery = _latest_recovery(db, analysis)
             if recovery is not None:
                 events += _recycle_events(db, recovery, ev.label, parts)
+            artefacts = _latest_artifact_run(db, analysis)
+            if artefacts is not None:
+                events += _artifact_events(db, artefacts, ev.label, parts)
             sources.append({
                 "preuve": ev.label, "scelle": ev.seal_number, "statut": ev.status, "analyse": analysis.id,
                 "sha256_image": analysis.image_sha256, "recuperation": recovery.id if recovery else None,
+                "artefacts": artefacts.id if artefacts else None,
                 "heure_locale": sorted({f"{p.addr}:{p.fs_type}" for p in parts.values() if p.local_time}),
             })  # fmt: skip
         if not sources:

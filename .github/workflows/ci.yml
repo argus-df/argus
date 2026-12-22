@@ -38,6 +38,11 @@ jobs:
         run: uv run --with pillow --no-project python scripts/make_corpus.py /tmp/corpus/files
       - name: Disques MBR et GPT, sorties mmls, fls, icat, blkls et mactime
         run: sudo TSK_PREFIX=${{ github.workspace }}/../tsk bash scripts/make_disk_images.sh /tmp/corpus/files tests/data/disks
+      - name: Hives de registre de test (artefacts Windows, module 1 ; hivex)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-hivex >/dev/null
+          python3 scripts/make_registry_hives.py tests/data/disks/hives
       - name: Afficher les références
         run: |
           cat tests/data/disks/tsk-version.txt
