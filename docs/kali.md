@@ -11,6 +11,7 @@ par pipx, exécutable Linux, exercices, examen et validation NIST.
 | --- | --- |
 | Suite de tests, Python 3.14.11 de Kali | 607 réussis sur 607, aucun ignoré (essai local, 22 décembre 2026) |
 | Installation par pipx, Python 3.14.11 de Kali | Parcours complet sur le disque MBR conforme : 2 partitions, 114 entrées, 364 événements, rapport signé puis vérifié. Interface lancée sans écran (essai local, 22 décembre 2026). |
+| Poste Kali 2026.1 avec bureau : GNOME 49.4, Wayland, Python 3.13.12 | Installation par pipx depuis les sources, sans paquet à ajouter. `init`, `login` et `whoami` réussis. La fenêtre de connexion s'ouvre, refuse un mauvais mot de passe et ouvre la fenêtre principale avec le bon ; la connexion figure au journal (saisie simulée par un script, 22 décembre 2026). |
 | Exécutable Linux construit sous Ubuntu, lancé sur Kali | Empreinte SHA-256 vérifiée, même parcours conforme (CI, run 51072162109, 22 décembre 2026) |
 | Validation NIST CFReDS (10 images) | Aucun écart avec la référence de 94 verdicts (même run, Python 3.12) |
 
@@ -28,7 +29,7 @@ pipx install argus-df
 
 Ouvrez un nouveau terminal, puis lancez `argus-df --version`.
 
-pipx place ARGUS DF dans son propre environnement et utilise le Python 3.14 de Kali. Les dépendances
+pipx place ARGUS DF dans son propre environnement et utilise le Python de Kali (3.13 ou 3.14 selon sa version). Les dépendances
 natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées : aucun compilateur n'est
 nécessaire. Sur une Kali minimale, voir plus bas les bibliothèques de l'interface graphique.
 
@@ -70,7 +71,7 @@ uv sync
 uv run argus-df --help
 ```
 
-Sur Kali, uv utilise le Python 3.14 du système.
+Sur Kali, uv utilise le Python du système (3.13 ou 3.14).
 
 ## Nom de la commande sur Kali
 
@@ -97,9 +98,12 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
 
 - **Architecture.** Seul x86_64 est vérifié. Les dépendances existent pour arm64 (Raspberry Pi,
   Apple Silicon sous virtualisation), mais aucun essai n'a été fait.
-- **Conteneur.** Les essais tournent dans le conteneur Kali, pas sur une installation complète avec
-  bureau (métapaquet `kali-linux-default`).
-- **Interface.** Elle est essayée sans écran, jamais sur un affichage X11 ou Wayland réel.
+- **Bureau réel.** La suite de tests et l'analyse d'une image n'ont tourné que dans le conteneur Kali. Sur
+  un poste avec bureau, seules l'installation et la connexion ont été essayées.
+- **Interface.** Vérifiée sous Wayland jusqu'à la connexion. Sous X11, la fenêtre s'ouvre (XWayland), mais
+  la connexion n'y a pas été essayée. Aucun essai au clavier par une personne n'est consigné.
+- **Nom de la fenêtre.** Sous Wayland, elle s'annonce comme `python3` : le bureau peut afficher un nom et une
+  icône génériques. Ce sera corrigé avec le fichier `.desktop` du futur paquet Debian.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
 - **Paquet.** Il n'existe pas encore de paquet `.deb`.
 - **Bibliothèques absentes.** Le relevé `ldd` du job liste de nombreuses bibliothèques absentes.
