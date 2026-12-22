@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )  # fmt: skip
 
 from argus import __version__
+from argus.core.authz import Level
 from argus.gui.case_tab import CaseTab
 from argus.gui.common import Banner, Context, attempt, fill_table, make_table, selected_data
 from argus.gui.explorer import ExplorerTab
@@ -73,7 +74,11 @@ class MainWindow(QMainWindow):
         items = items or []
         fill_table(self.cases, [[c.number, c.title, c.status] for c in items], data=[c.number for c in items])
         if not items and ok:
-            self.banner.info("Aucun dossier : vous n'êtes affecté à aucun dossier ouvert.")
+            actor = self.ctx.actor
+            if actor is not None and actor.level == Level.ADMIN:
+                self.banner.info("Aucun dossier pour l'instant. Créez-en un avec « argus-df case create ».")
+            else:
+                self.banner.info("Aucun dossier : vous n'êtes affecté à aucun dossier ouvert.")
 
     def select_case(self, number: str) -> None:
         for row in range(self.cases.rowCount()):

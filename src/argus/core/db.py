@@ -74,7 +74,11 @@ def create_schema(db_path: Path) -> Engine:
 
 def open_db(db_path: Path) -> Session:
     if not db_path.is_file():
-        raise NotInitialized(f"Espace ARGUS non initialisé ({db_path.parent}). Lancez « argus-df init ».")
+        raise NotInitialized(
+            f"Espace ARGUS non initialisé ({db_path.parent}). Créez-le : "
+            'argus-df init --admin <identifiant> --nom "<nom complet>" '
+            "(ajoutez --home <dossier> pour un autre emplacement)."
+        )
     engine = make_engine(db_path)
     before, head = current_revision(engine), head_revision()
     db = Session(engine, expire_on_commit=False)

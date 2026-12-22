@@ -61,3 +61,34 @@ def test_gui_home_option():
     assert home_from_argv(["--home", "D:/espace"]) == "D:/espace"
     assert home_from_argv(["--home=D:/espace"]) == "D:/espace"
     assert home_from_argv([]) is None and home_from_argv(["--home"]) is None
+
+
+def test_init_rejects_short_password_before_passphrase(tmp_path):
+    """La règle des 12 caractères est vérifiée dès la saisie du mot de passe, avant de demander la
+    phrase de passe de la clé : l'échec est immédiat et aucun espace n'est créé."""
+    home = tmp_path / "espace"
+    r = argus_process(home, "init", "--admin", "admin", "--nom", "Administrateur", input="court1\ncourt1\n")
+    assert r.returncode == 2 and "au moins 12 caractères" in r.stdout
+    assert not (home / "argus.db").exists()
+
+
+def test_uninitialised_space_prints_the_full_init_command(tmp_path):
+    """Un espace non initialisé renvoie la commande complète à recopier (--admin, --nom, --home)."""
+    r = argus_process(tmp_path / "vide", "case", "list", input="")
+    assert r.returncode == 6
+    out = r.stdout
+    assert "non initialisé" in out and "--admin" in out and "--nom" in out and "--home" in out
+
+
+def test_audit_verify_warns_when_no_seal(tmp_path):
+    """Sans aucun sceau, « audit verify » reste vert mais prévient et propose de sceller."""
+    home = tmp_path / "espace"
+    created = argus_process(
+        home, "init", "--admin", "admin", "--nom", "Administrateur",
+        input=f"{ADMIN_PW}\n{ADMIN_PW}\n{KEY_PP}\n{KEY_PP}\n",
+    )  # fmt: skip
+    assert created.returncode == 0, created.stdout + created.stderr
+    assert argus_process(home, "login", "admin", input=f"{ADMIN_PW}\n").returncode == 0
+    r = argus_process(home, "audit", "verify", input="")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Aucun sceau" in r.stdout and "Scellez" in r.stdout

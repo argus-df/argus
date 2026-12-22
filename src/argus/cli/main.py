@@ -17,12 +17,13 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 from rich.markup import escape
-from rich.table import Table
+from rich.table import Column, Table
 
 from argus import __version__
 from argus.config import Paths, resolve_paths
 from argus.core import clock
 from argus.core import db as dbmod
+from argus.core import security
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.forensics import timeline as tl
@@ -164,7 +165,8 @@ def init(
     nom: Annotated[str, typer.Option(help="Nom complet de l'administrateur.")],
 ) -> None:
     """Crée l'espace ARGUS, la clé de signature et le premier administrateur."""
-    password = secret("Mot de passe administrateur", confirm=True)
+    password = secret(f"Mot de passe administrateur (au moins {security.MIN_PASSWORD_LENGTH} caractères)", confirm=True)
+    security.check_password_policy(password)  # vérifié dès la saisie, avant de demander la phrase de passe
     passphrase = secret("Phrase de passe de la clé de signature", confirm=True)
     fingerprint = setup.initialize(paths(), admin, nom, password, passphrase)
     console.print(f"Espace créé : {paths().home}")
@@ -1021,6 +1023,11 @@ def audit_verify(
         emit_json(report.__dict__ | {"ok": report.ok})
     elif report.ok:
         console.print(f"[green]Journal intègre[/green] : {report.entries} entrées, {report.seals_checked} sceau(x) vérifié(s).")
+        if report.seals_checked == 0:
+            console.print(
+                "[yellow]Aucun sceau :[/yellow] sans sceau conservé hors du poste, une troncature de la "
+                "fin du journal passerait inaperçue. Scellez régulièrement : argus-df audit seal --export <fichier>."
+            )
     else:
         console.print(f"[red]Journal altéré[/red] : {len(report.problems)} problème(s)")
         for p in report.problems:
@@ -1041,6 +1048,22 @@ def audit_seal(
     console.print(f"Journal scellé à l'entrée {data['seq']} : {data['head_hash']}")
     if export:
         console.print(f"Sceau exporté : {export}")
+
+
+def _audit_table(rows: list[dict[str, Any]]) -> Table:
+    # L'horodatage ne se tronque jamais (no_wrap) : sur un terminal étroit (80 colonnes), c'est la
+    # colonne « Détail » qui se replie, pour que la date et l'heure restent toujours lisibles.
+    table = Table(
+        "N°",
+        Column("Horodatage (UTC)", width=19, no_wrap=True),
+        "Acteur", "Dossier", "Action", "Résultat",
+        Column("Détail", overflow="fold"),
+    )  # fmt: skip
+    for r in rows:
+        table.add_row(
+            str(r["seq"]), r["ts"][:19], r["actor"], r["case"] or "-", r["action"], r["outcome"], r["detail"]
+        )
+    return table
 
 
 @audit_app.command("log")
@@ -1069,12 +1092,7 @@ def audit_log(
     ]
     if as_json:
         return emit_json(rows)
-    table = Table("N°", "Horodatage (UTC)", "Acteur", "Dossier", "Action", "Résultat", "Détail")
-    for r in rows:
-        table.add_row(
-            str(r["seq"]), r["ts"][:19], r["actor"], r["case"] or "-", r["action"], r["outcome"], r["detail"]
-        )
-    console.print(table)
+    console.print(_audit_table(rows))
 
 
 # --- Formation : mode exercice (EF-71, EF-75) ---------------------------------

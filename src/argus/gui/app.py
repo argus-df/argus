@@ -53,7 +53,10 @@ class LoginDialog(QDialog):
 
 def not_initialized(paths: Paths) -> str | None:
     if not paths.db.is_file():
-        return f"Espace ARGUS non initialisé dans {paths.home} : lancez d'abord « argus-df init »."
+        return (
+            f"Espace ARGUS non initialisé dans {paths.home}. Créez-le d'abord : "
+            'argus-df init --admin <identifiant> --nom "<nom complet>".'
+        )
     return None
 
 
@@ -79,6 +82,9 @@ def main(home: str | Path | None = None) -> int:
         return 2
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("ARGUS DF")
+    # Associe la fenêtre au fichier packaging/argus-df.desktop (icône et regroupement corrects
+    # dans la barre des tâches sous Wayland/GNOME ; sans effet sous Windows et macOS).
+    app.setDesktopFileName("argus-df")
     app.setStyle("Fusion")
     ctx = Context(paths)
     try:

@@ -19,8 +19,8 @@ from argus.core import audit
 from argus.gui.app import LoginDialog, main, not_initialized
 from argus.gui.common import Context
 from argus.gui.window import MainWindow
-from argus.services import analysis, evidence, recovery, timeline
-from conftest import CASE, KEY_PP, USER_PW
+from argus.services import analysis, evidence, recovery, setup, timeline
+from conftest import ADMIN_PW, CASE, KEY_PP, USER_PW, resolve_home
 
 
 @pytest.fixture
@@ -85,6 +85,22 @@ def test_gui_needs_an_initialized_workspace(tmp_path, capsys):
     assert "argus-df init" in not_initialized(resolve_paths(tmp_path / "vide"))
     assert main(tmp_path / "vide") == 2
     assert "non initialisé" in capsys.readouterr().err
+
+
+def test_admin_sees_create_hint_when_no_case_exists(qtbot, tmp_path):
+    """L'administrateur voit tous les dossiers : s'il n'en voit aucun, c'est qu'il n'y en a pas
+    encore — le message invite à en créer un, au lieu de parler d'affectation."""
+    paths = resolve_home(tmp_path)
+    setup.initialize(paths, "admin", "Administrateur", ADMIN_PW, KEY_PP)
+    ctx = Context(paths)
+    try:
+        ctx.login("admin", ADMIN_PW)
+        window = MainWindow(ctx)
+        qtbot.addWidget(window)
+        assert window.cases.rowCount() == 0
+        assert "Aucun dossier pour l'instant" in window.banner.message and "case create" in window.banner.message
+    finally:
+        ctx.close()
 
 
 # --- Liste des dossiers et fiche ------------------------------------------------------------

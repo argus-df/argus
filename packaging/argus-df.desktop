@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ARGUS DF
+GenericName=Investigation numérique
+Comment=Plateforme forensic en lecture seule : dossiers, preuves, analyse, chronologie, rapports signés
+Exec=argus-df-gui
+Icon=argus-df
+Terminal=false
+Categories=Utility;Security;System;
+Keywords=forensic;forensique;investigation;registre;navigateurs;
+StartupNotify=true
+StartupWMClass=argus-df
