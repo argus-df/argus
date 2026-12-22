@@ -2,8 +2,24 @@
 name = "argus-df"
 version = "0.1.0"
 description = "ARGUS DF (Digital Forensics) - plateforme d'investigation numérique (démonstrateur)"
-readme = "README.md"
+readme = "packaging/pypi.md"
 requires-python = ">=3.12,<3.13"
+authors = [{ name = "Projet ARGUS DF" }]
+keywords = ["forensics", "dfir", "digital-forensics", "sleuthkit", "ewf", "timeline"]
+classifiers = [
+    # Verrou : PyPI refuse tout paquet qui porte un classifieur « Private :: ». À retirer le jour où
+    # la publication est décidée, en même temps que la licence est ajoutée (docs/publication-pypi.md).
+    "Private :: Do Not Upload",
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Information Technology",
+    "Natural Language :: French",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
 dependencies = [
     "pytsk3>=20231007",
     "libewf-python>=20231119",
@@ -20,10 +36,10 @@ dependencies = [
 ]
 
 [project.scripts]
-argus-df = "argus.cli.main:app"
+argus-df = "argus.cli.main:principal"
 # Ancien nom, gardé pour la transition (installations pip et Windows seulement :
 # Debian et Kali ont déjà une commande /usr/sbin/argus, paquet argus-server).
-argus = "argus.cli.main:app"
+argus = "argus.cli.main:principal"
 
 [project.gui-scripts]
 argus-df-gui = "argus.gui.app:main"
@@ -45,6 +61,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/argus"]
+
+# L'archive source ne contient que le paquet : ni les tests, ni les scénarios de formation, ni les docs.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/argus", "packaging/pypi.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

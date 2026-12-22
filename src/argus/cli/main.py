@@ -1260,5 +1260,14 @@ def exam_cohort(
             console.print("  Seuils : à étudier une fois les rapports notés par le correcteur.")
 
 
-if __name__ == "__main__":
+def principal() -> None:
+    """Commande installée par pip ou uv. Les flux redirigés sont en UTF-8, comme dans l'exécutable :
+    sinon Windows prend la page de code du système et abîme les accents et les exports JSON."""
+    for flux in (sys.stdin, sys.stdout, sys.stderr):
+        if flux is not None and not flux.isatty():
+            flux.reconfigure(encoding="utf-8")
     app()
+
+
+if __name__ == "__main__":
+    principal()

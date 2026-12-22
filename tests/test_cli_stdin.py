@@ -42,6 +42,21 @@ def test_redirected_confirmation_must_match(tmp_path):
     assert not (home / "argus.db").exists()
 
 
+def test_installed_command_uses_utf8_when_redirected(tmp_path):
+    """Commande installée par pip : sortie redirigée en UTF-8, même sous une page de code Windows."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"} | {"PYTHONIOENCODING": "cp1252"}
+    pw = "Clé-Été-Dakar-2026!"
+    r = subprocess.run(
+        [sys.executable, "-c", "from argus.cli.main import principal; principal()", "--home", str(tmp_path / "espace"),
+         "init", "--admin", "admin", "--nom", "Aïssatou"],
+        input=f"{pw}\n{pw}\n{KEY_PP}\n{KEY_PP}\n".encode(), capture_output=True, env=env, timeout=120,
+    )  # fmt: skip
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Empreinte de la clé de signature" in r.stdout.decode("utf-8")
+    # Le mot de passe accentué a été lu en UTF-8 : un autre processus, en UTF-8, ouvre la session.
+    assert argus_process(tmp_path / "espace", "login", "admin", input=f"{pw}\n").returncode == 0
+
+
 def test_gui_home_option():
     assert home_from_argv(["--home", "D:/espace"]) == "D:/espace"
     assert home_from_argv(["--home=D:/espace"]) == "D:/espace"

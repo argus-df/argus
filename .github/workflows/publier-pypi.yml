@@ -1,0 +1,68 @@
+name: Publier sur PyPI
+
+# Uniquement à la main, depuis main : aucune poussée ni aucun tag ne publie.
+# Aucun jeton PyPI n'existe : « Trusted Publishing » échange l'identité OIDC de ce job contre un
+# jeton de quelques minutes. Marche à suivre et réglages requis : docs/publication-pypi.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier, identique à pyproject.toml (définitif : une version ne se remplace pas)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier-pypi
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    name: Construire et contrôler le paquet
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Wheel et archive source (outils de construction vérifiés par empreinte)
+        run: uv build --build-constraints packaging/build-constraints.txt --require-hashes -o paquet
+      - name: Contenu, version, licence
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 scripts/verifier_paquet.py paquet --publication "$VERSION"
+      - name: Installation dans un environnement neuf
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/essai"
+          uv pip install --python "$RUNNER_TEMP/essai" paquet/*.whl
+          "$RUNNER_TEMP/essai/bin/argus-df" --version
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paquet-pypi
+          path: paquet/argus_df-*
+          if-no-files-found: error
+
+  publier:
+    name: Publier
+    needs: construire
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Environnement à créer AVANT le premier lancement : réviseur requis, branche main seule.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/argus-df/
+    # Seul ce job peut demander une identité OIDC, et il n'exécute aucun code du dépôt.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paquet-pypi
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
