@@ -1,7 +1,17 @@
 # Publication sur PyPI
 
-**État au 22 décembre 2026 : prête à lancer, rien n'est publié.** Le nom `argus-df` était libre ce jour-là
-sur PyPI, mais il n'est pas réservé : seule une première publication le prend.
+**État : [`argus-df` 0.1.0](https://pypi.org/project/argus-df/0.1.0/) est en ligne depuis le 22 décembre 2026.**
+Publiée depuis le commit `e910b3c` (run 51088609337), après approbation du réviseur. Les fichiers en ligne ont
+les empreintes de ceux contrôlés avant l'approbation :
+
+| Fichier | SHA-256 |
+| --- | --- |
+| `argus_df-0.1.0-py3-none-any.whl` | `0a0e681c02864b0eed462419743b2ffabb059a8243c31891d79e765714ad200e` |
+| `argus_df-0.1.0.tar.gz` | `708de6cf10a42acda1941f3aa49c0d96f2b2a6a5652ef00fc2f904632e974faf` |
+
+PyPI affiche aussi leur attestation de provenance : dépôt `argus-df/argus`, workflow `publier-pypi.yml`.
+Installé depuis PyPI dans un environnement neuf, le paquet réussit le parcours complet sous Windows et dans
+une Kali neuve (`pipx install argus-df`).
 
 ## Ce qu'il faut savoir avant
 
@@ -19,7 +29,7 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 - Pour bloquer de nouveau toute publication : remettre le classifieur `Private :: Do Not Upload` dans
   `pyproject.toml`. PyPI refuse un paquet qui le porte, et le contrôle aussi.
 
-## Marche à suivre
+## Mise en place (faite)
 
 1. **Licence : fait.** Apache 2.0, choisie le 22 décembre 2026 (`LICENSE`, `NOTICE`, `pyproject.toml`).
    Compatible avec les dépendances, que pip installe séparément. Les archives PyInstaller embarquent
@@ -32,8 +42,17 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
    gratuite ne le protège que tant que le dépôt est public.
 5. **PyPI : fait.** Le 22 décembre 2026, le compte `zedexfasho` a déclaré un « pending publisher » :
    projet `argus-df`, dépôt `argus-df/argus`, workflow `publier-pypi.yml`, environnement `pypi`.
-6. **Verrou retiré : fait.** Attendre une CI verte sur ce commit.
-7. **Lancer** *Actions → Publier sur PyPI → Run workflow* avec le numéro de version, puis approuver.
+6. **Verrou retiré : fait.**
+
+## Publier une nouvelle version
+
+1. Changer le numéro dans `pyproject.toml` et `src/argus/__init__.py`, puis refaire le PDF des commandes
+   (`uv run python scripts/make_commandes_pdf.py docs/ARGUS-DF-commandes.pdf`).
+2. Attendre une CI verte sur ce commit de `main`.
+3. *Actions → Publier sur PyPI → Run workflow*, branche `main`, avec ce numéro.
+4. *Review deployments* → `pypi` → *Approve and deploy*. Ne pas utiliser *Start all waiting jobs*, qui passe
+   outre l'approbation.
+5. Installer la version depuis PyPI dans un environnement neuf et lancer `scripts/smoke_dist.py`.
 
 ## Sécurité
 
@@ -48,8 +67,7 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 
 Paquet installé dans un environnement neuf sous Windows, Ubuntu 24.04 et Kali, puis parcours complet
 de `scripts/smoke_dist.py` (dossier, analyse, récupération, chronologie, rapport signé, interface) :
-conforme sur les trois. L'archive source s'installe aussi sous Ubuntu et Kali. Le workflow lui-même n'a
-jamais tourné.
+conforme sur les trois. L'archive source s'installe aussi sous Ubuntu et Kali.
 
 Le même jour, la suite complète (607 tests) est passée sur Kali avec son Python 3.14, et sous Windows avec
 Python 3.12 et 3.13. Installé par pipx sur Kali, le paquet réussit le même parcours.

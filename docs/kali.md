@@ -19,8 +19,6 @@ par pipx, exécutable Linux, exercices, examen et validation NIST.
 
 ### Avec pipx (recommandé)
 
-Dès la première publication sur PyPI :
-
 ```
 sudo apt install pipx
 pipx ensurepath

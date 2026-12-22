@@ -258,7 +258,7 @@ def premiere_page(cs: list[Commande], st) -> list:
         Paragraph(f"<b>Les {len(cs)} commandes</b>, version {safe(__version__)}. Environnement de base : Kali Linux.", st["base"]),
         Spacer(1, 12),
         Paragraph("Installer sur Kali", st["h1"]),
-        Paragraph("Dès la première publication sur PyPI. Ouvrir un nouveau terminal après l'installation.", st["base"]),
+        Paragraph("Ouvrir un nouveau terminal après l'installation, pour que la commande soit trouvée.", st["base"]),
         Spacer(1, 3),
         bloc_code(["$ sudo apt install pipx", "$ pipx ensurepath", "$ pipx install argus-df", '$ argus-df init --admin admin --nom "Administrateur"', "$ argus-df login admin"], st),
         Spacer(1, 12),
