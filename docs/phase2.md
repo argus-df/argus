@@ -7,7 +7,7 @@ ligne ce que donnent `mmls`, `fls` et `icat` de The Sleuth Kit. L'image est
 inchangée après l'analyse, et deux analyses produisent le même export. En
 intégration continue, 232 tests passent sur 232 sous Windows et sous Ubuntu,
 sans aucun test ignoré.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47563844871>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47563844871>.
 
 ## Ce qui existe
 

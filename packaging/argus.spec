@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent
 SRC = ROOT / "src"
@@ -18,6 +18,9 @@ datas = [
     (str(SRC / "argus" / "migrations"), "argus/migrations"),
     # Polices Vera du rapport PDF (argus.reporting.pdf lit le dossier fonts de reportlab).
     *collect_data_files("reportlab", subdir="fonts"),
+    # Licences d'ARGUS DF et des bibliothèques embarquées (Qt et libewf : LGPL), dans _internal/*.dist-info.
+    *copy_metadata("argus-df", recursive=True),
+    (str(ROOT / "packaging" / "LICENCES-TIERCES.md"), "."),
 ]
 hiddenimports = [
     *collect_submodules("argus"),

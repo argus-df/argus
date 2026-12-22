@@ -3,7 +3,7 @@
 **Résultat : critère de passage atteint le 6 décembre 2026.** Sur les disques de référence, la chronologie d'ARGUS correspond ligne pour ligne à celle de `mactime` (The Sleuth Kit). C'est vrai sur les quatre systèmes de fichiers, dates de l'attribut `$FILE_NAME` de NTFS comprises. Chaque date connue du corpus s'y retrouve. Deux constructions donnent le même CSV.
 
 En intégration continue, 401 tests passent sur 401 sous Windows et sous Ubuntu, sans aucun test ignoré.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47599395712>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47599395712>.
 
 ## Ce qui existe
 

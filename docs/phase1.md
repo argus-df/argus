@@ -4,7 +4,7 @@
 « enregistrer, vérifier et auditer une preuve » passe par la CLI, en
 intégration continue, sous Windows et Ubuntu : 133 tests sur 133 sur chaque
 système, E01 de référence compris.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47546572167>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47546572167>.
 
 ## Ce qui existe
 

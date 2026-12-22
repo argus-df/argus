@@ -3,7 +3,7 @@
 **Résultat : critère de passage atteint le 5 décembre 2026.** Une image E01
 compressée, produite par l'outil de référence `ewfacquire`, est lue à
 l'identique sous Windows et sous Ubuntu, en intégration continue.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47544316303>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47544316303>.
 
 ## Ce qui a été vérifié
 

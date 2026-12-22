@@ -8,7 +8,7 @@
 Avant d'être publiée, chaque archive joue le parcours complet d'un dossier sur le disque MBR de référence.
 
 En intégration continue, les deux exécutables passent l'essai (« Exécutable conforme », sous Windows et sous Linux : 2 partitions, 114 entrées, 364 événements, rapport signé vérifié). Les 447 tests passent sous les deux systèmes, sans test ignoré. Les archives font 82 Mo (Windows) et 117 Mo (Linux).
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47658639015> (avant le passage au nom ARGUS DF : exécutables `argus` et `argus-gui`).
+Exécution : <https://github.com/argus-df/argus/actions/runs/47658639015> (avant le passage au nom ARGUS DF : exécutables `argus` et `argus-gui`).
 
 ## Récupérer une archive
 

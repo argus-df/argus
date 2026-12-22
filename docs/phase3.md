@@ -9,7 +9,7 @@
 - Les habilitations sont testées.
 
 En intégration continue, 357 tests passent sur 357 sous Windows et sous Ubuntu, sans aucun test ignoré.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47592734547>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47592734547>.
 
 ## Ce qui existe
 

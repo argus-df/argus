@@ -20,19 +20,16 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 ## Marche à suivre
 
 1. **Licence : fait.** Apache 2.0, choisie le 22 décembre 2026 (`LICENSE`, `NOTICE`, `pyproject.toml`).
-   Compatible avec les dépendances, que pip installe séparément. Les archives PyInstaller, elles,
-   embarquent Qt et libewf (LGPL) : y joindre les licences tierces avant de les distribuer au public.
+   Compatible avec les dépendances, que pip installe séparément. Les archives PyInstaller embarquent
+   Qt et libewf (LGPL) : les licences tierces y sont jointes, dans `_internal/*.dist-info`.
 2. **Anciennes commandes : fait.** `argus` et `argus-gui` sont retirées depuis le 22 décembre 2026 ; le
    contrôle du paquet refuse leur retour. Le module Python s'appelle toujours `argus`, comme celui
    d'un autre paquet PyPI : installer ARGUS DF dans son propre environnement (`uv tool install`).
-3. **Fixer l'emplacement du dépôt** (compte actuel ou organisation `argus-df`) et le rendre public.
-   PyPI lie la publication au propriétaire et au nom du dépôt.
-4. **Sur GitHub**, *Settings → Environments* : créer `pypi`, avec un réviseur requis et la seule
-   branche `main` autorisée. **À faire avant le premier lancement** : sinon GitHub crée
-   l'environnement tout seul, sans protection. Sur un dépôt privé, ces protections dépendent de
-   l'offre payante ; sur un dépôt public, elles sont gratuites.
+3. **Dépôt : fait.** <https://github.com/argus-df/argus>, public depuis le 22 décembre 2026.
+4. **Environnement GitHub `pypi` : fait.** Réviseur requis `zedexfasho`, branche `main` seule. L'offre
+   gratuite ne le protège que tant que le dépôt est public.
 5. **Sur PyPI** : créer le compte, activer la double authentification, puis
-   *Publishing → Add a new pending publisher* : projet `argus-df`, propriétaire et dépôt GitHub,
+   *Publishing → Add a new pending publisher* : projet `argus-df`, propriétaire `argus-df`, dépôt `argus`,
    workflow `publier-pypi.yml`, environnement `pypi`. Aucun jeton à créer.
 6. **Retirer le verrou** de `pyproject.toml`, pousser, attendre une CI verte.
 7. **Lancer** *Actions → Publier sur PyPI → Run workflow* avec le numéro de version, puis approuver.

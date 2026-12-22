@@ -3,7 +3,7 @@
 **Résultat :** l'expert établit en une commande le rapport d'un dossier. C'est un PDF accompagné de ses données en JSON, signé avec la clé de l'installation et inscrit au journal d'audit. N'importe quel opérateur peut ensuite le vérifier. Toute modification du PDF, du JSON ou du fichier de signature est détectée, de même qu'un rapport que cette installation n'a pas établi.
 
 En intégration continue, 427 tests passent sur 427 sous Windows et sous Ubuntu, sans aucun test ignoré.
-Exécution : <https://github.com/zedexfasho/argus/actions/runs/47604064293>.
+Exécution : <https://github.com/argus-df/argus/actions/runs/47604064293>.
 
 ## Ce qui existe
 
