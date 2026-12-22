@@ -41,3 +41,9 @@ indiquée.
 - Kali Linux 2026.4 — tests, exécutable et validation NIST vérifiés en CI dans le conteneur officiel, sous un compte ordinaire : [docs/kali.md](docs/kali.md).
 - Validation de la récupération sur 10 images NIST CFReDS (réussites, 4 faux intacts trouvés puis corrigés, écarts, limites) : [docs/validation-recuperation.md](docs/validation-recuperation.md).
 - Formation certifiante : référentiel de compétences, trois scénarios d'exercice (FAT32, NTFS, ext4) et leur corrigé de référence résolu avec ARGUS DF, en attente de relecture par un expert forensic (étape 1) ; mode exercice `argus-df exercice` : paquet à vérité terrain chiffrée, dépôt scellé, correction par bloc identique sous Ubuntu, Windows et Kali (étape 2) ; examen `argus-df examen` : une variante par candidat tirée d'un secret, session chronométrée, rendu signé et vérifié, 20 variantes corrigées juste à chaque modification (étape 3) : [formation/](formation/README.md).
+
+## Licence
+
+ARGUS DF est sous licence [Apache 2.0](LICENSE) ; mention de copyright dans [NOTICE](NOTICE). La licence ne
+donne aucun droit sur le nom ni le logo (article 6). Les bibliothèques utilisées gardent leur propre
+licence, dont libewf et Qt (PySide6) sous LGPL.

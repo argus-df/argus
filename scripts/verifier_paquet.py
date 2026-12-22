@@ -25,14 +25,14 @@ SECRETS = re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|pypi-[A-Za-z0-
 def attendu_wheel(nom: str) -> bool:
     if nom.startswith("argus/"):
         return nom.endswith(EXTENSIONS)
-    return bool(re.fullmatch(r"argus_df-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points\.txt|licenses/LICENSE[^/]*)", nom))
+    return bool(re.fullmatch(r"argus_df-[^/]+\.dist-info/(METADATA|WHEEL|RECORD|entry_points\.txt|licenses/(LICENSE|NOTICE))", nom))
 
 
 def attendu_source(nom: str) -> bool:
     nom = nom.split("/", 1)[1]
     if nom.startswith("src/argus/"):
         return nom.endswith(EXTENSIONS)
-    return nom in {"PKG-INFO", "pyproject.toml", "packaging/pypi.md", ".gitignore"} or nom.startswith("LICENSE")
+    return nom in {"PKG-INFO", "pyproject.toml", "packaging/pypi.md", ".gitignore", "LICENSE", "NOTICE"}
 
 
 def lire(dist: Path) -> tuple[dict[str, bytes], dict[str, bytes]]:

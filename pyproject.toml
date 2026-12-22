@@ -4,11 +4,13 @@ version = "0.1.0"
 description = "ARGUS DF (Digital Forensics) - plateforme d'investigation numérique (démonstrateur)"
 readme = "packaging/pypi.md"
 requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Projet ARGUS DF" }]
 keywords = ["forensics", "dfir", "digital-forensics", "sleuthkit", "ewf", "timeline"]
 classifiers = [
     # Verrou : PyPI refuse tout paquet qui porte un classifieur « Private :: ». À retirer le jour où
-    # la publication est décidée, en même temps que la licence est ajoutée (docs/publication-pypi.md).
+    # la publication est décidée (docs/publication-pypi.md).
     "Private :: Do Not Upload",
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

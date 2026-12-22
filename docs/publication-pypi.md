@@ -19,8 +19,9 @@ sur PyPI, mais il n'est pas réservé : seule une première publication le prend
 
 ## Marche à suivre
 
-1. **Choisir la licence.** Ajouter le fichier `LICENSE`, puis `license = "…"` (identifiant SPDX) et
-   `license-files = ["LICENSE"]` dans `pyproject.toml`.
+1. **Licence : fait.** Apache 2.0, choisie le 22 décembre 2026 (`LICENSE`, `NOTICE`, `pyproject.toml`).
+   Compatible avec les dépendances, que pip installe séparément. Les archives PyInstaller, elles,
+   embarquent Qt et libewf (LGPL) : y joindre les licences tierces avant de les distribuer au public.
 2. **Décider du sort des alias `argus` et `argus-gui`.** `argus` est aussi un paquet PyPI (calibration
    3D) et une commande de Debian et Kali. Personne n'a encore installé ARGUS DF par pip : les retirer
    avant la première version publique ne gênerait personne.

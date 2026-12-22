@@ -30,6 +30,10 @@ argus-df gui
 Sous Linux, l'interface graphique a besoin des bibliothèques du bureau (`libegl1`, `libgl1`,
 `libxkbcommon0`, `libfontconfig1`, `libdbus-1-3`, `libglib2.0-0`). La ligne de commande s'en passe.
 
+## Licence
+
+Apache 2.0. Les bibliothèques utilisées gardent la leur, dont libewf et Qt (PySide6) sous LGPL.
+
 ## Limites
 
 ARGUS DF est un démonstrateur, en version 0. Il n'a reçu aucune certification. Travaillez toujours
