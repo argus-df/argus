@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )  # fmt: skip
+from sqlalchemy import select
 
 from argus.core import clock
 from argus.core.models import FileRecord, PartitionRecord
@@ -19,6 +20,14 @@ from argus.services import analysis, evidence
 
 PAGE = 4096
 FILE_ID = Qt.ItemDataRole.UserRole
+PART_ID = Qt.ItemDataRole.UserRole + 1   # dossier paresseux : partition à interroger pour ses enfants
+DIR_PATH = Qt.ItemDataRole.UserRole + 2  # dossier paresseux : son chemin (vide pour une racine de partition)
+LOADED = Qt.ItemDataRole.UserRole + 3    # dossier paresseux : enfants déjà matérialisés
+
+
+def _like_escape(value: str) -> str:
+    """Échappe les métacaractères LIKE (\\, %, _) pour comparer un préfixe de chemin littéralement."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _date(ns: int | None, local: bool) -> str:
@@ -211,6 +220,8 @@ class ExplorerTab(QWidget):
         super().__init__()
         self.ctx = ctx
         self.number: str | None = None
+        self.analysis_id: int | None = None  # dernière analyse affichée, pour les requêtes par dossier
+        self._local: dict[int, bool] = {}    # partition → horodatages en heure locale de l'appareil
         self.banner = Banner()
         self.evidence = QComboBox()
         self.prefix = QLineEdit()
@@ -232,6 +243,7 @@ class ExplorerTab(QWidget):
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.header().setStretchLastSection(False)
         self.tree.currentItemChanged.connect(self._selected)
+        self.tree.itemExpanded.connect(self._expanded)
         self.detail = FileDetail(ctx, self.banner)
         split = QSplitter()
         split.addWidget(self.tree)
@@ -265,22 +277,53 @@ class ExplorerTab(QWidget):
         self.tree.clear()
         self.detail.reset()
         self.count.setText("")
+        self.analysis_id = None
+        self._local = {}
         if not self.label:
             return
-        ok, parts = attempt(self.banner, analysis.partitions, self.ctx.db, self.ctx.actor, self.number, self.label)
+        ok, result = attempt(self.banner, analysis.partitions, self.ctx.db, self.ctx.actor, self.number, self.label)
         if not ok:
             return
+        current, parts = result
+        self.analysis_id = current.id
+        self._local = {p.id: bool(p.local_time) for p in parts}
         flt = analysis.FileFilter(
             prefix=self.prefix.text().strip() or None,
             deleted_only=self.deleted_only.isChecked(),
             incoherent_only=self.incoherent_only.isChecked(),
         )
-        ok, records = attempt(self.banner, analysis.files, self.ctx.db, self.ctx.actor, self.number, self.label, flt)
-        if ok:
-            self._populate(parts[1], records)
-            self.count.setText(f"{len(records)} entrée(s) indexée(s) — analyse {parts[0].id} du {parts[0].finished_at[:19]} UTC")
+        info = f"analyse {current.id} du {current.finished_at[:19]} UTC"
+        if flt.prefix or flt.deleted_only or flt.incoherent_only:
+            # Vue filtrée : le résultat est déjà borné par le filtre, on bâtit l'arbre d'un seul tenant.
+            ok, records = attempt(self.banner, analysis.files, self.ctx.db, self.ctx.actor, self.number, self.label, flt)
+            if ok:
+                self._populate(parts, records)
+                self.count.setText(f"{len(records)} entrée(s) indexée(s) — {info}")
+        else:
+            # Vue complète : chargement paresseux, dossier par dossier, pour tenir sur des millions d'entrées.
+            self._populate_lazy(parts)
+            self.count.setText(f"{current.file_count} entrée(s) indexée(s) — {info}")
+
+    def _decorate(self, item: QTreeWidgetItem, rec: FileRecord, local: bool) -> None:
+        """Renseigne les colonnes d'une entrée (nom, taille, date, inode, type réel, remarque) et son FILE_ID."""
+        label = rec.name + (f":{rec.stream}" if rec.stream else "")
+        date = (clock.iso_ns(rec.mtime_ns) or "—")[:19]
+        notes = []
+        if rec.deleted:
+            notes.append("supprimé")
+        if rec.coherent is False:
+            notes.append("extension trompeuse")
+        if local and rec.mtime_ns:
+            date += " (local)"
+        values = [label, str(rec.size), date, rec.inode, rec.real_type or "", ", ".join(notes)]
+        for col, value in enumerate(values):
+            item.setText(col, value)
+            if notes:
+                item.setForeground(col, ALERT)
+        item.setData(0, FILE_ID, rec.id)
 
     def _populate(self, parts: list[PartitionRecord], records: list[FileRecord]) -> None:
+        """Vue filtrée : bâtit tout l'arbre à partir des entrées déjà bornées par le filtre."""
         roots: dict[int, QTreeWidgetItem] = {}
         nodes: dict[tuple[int, str], QTreeWidgetItem] = {}
         local = {p.id: bool(p.local_time) for p in parts}
@@ -303,44 +346,96 @@ class ExplorerTab(QWidget):
         for f in records:
             if f.partition_id not in roots:
                 continue
-            parent_path, _, name = f.path.rpartition("/")
+            parent_path = f.path.rpartition("/")[0]
             if f.stream:
                 item = QTreeWidgetItem(folder(f.partition_id, f.path if f.type_letters.startswith("d") else parent_path))
-                item.setText(0, f"{name}:{f.stream}")
             elif f.type_letters.startswith("d") and (f.partition_id, f.path) not in assigned:
                 item = folder(f.partition_id, f.path)
                 assigned.add((f.partition_id, f.path))
             else:
-                item = QTreeWidgetItem(folder(f.partition_id, parent_path), [name])
-            date = (clock.iso_ns(f.mtime_ns) or "—")[:19]
-            notes = []
-            if f.deleted:
-                notes.append("supprimé")
-            if f.coherent is False:
-                notes.append("extension trompeuse")
-            if local[f.partition_id] and f.mtime_ns:
-                date += " (local)"
-            values = [item.text(0), str(f.size), date, f.inode, f.real_type or "", ", ".join(notes)]
-            for col, value in enumerate(values):
-                item.setText(col, value)
-                if notes:
-                    item.setForeground(col, ALERT)
-            item.setData(0, FILE_ID, f.id)
+                item = QTreeWidgetItem(folder(f.partition_id, parent_path))
+            self._decorate(item, f, local[f.partition_id])
         for root in roots.values():
             root.setExpanded(True)
         for col in range(1, len(self.COLUMNS)):
             self.tree.resizeColumnToContents(col)
 
+    def _populate_lazy(self, parts: list[PartitionRecord]) -> None:
+        """Vue complète : une racine par partition ; les enfants de chaque dossier sont chargés à l'ouverture."""
+        for p in parts:
+            if not p.fs_type:
+                continue
+            root = QTreeWidgetItem([f"Partition {p.addr} — {p.fs_type} ({p.description})"])
+            self.tree.addTopLevelItem(root)
+            root.setData(0, PART_ID, p.id)
+            root.setData(0, DIR_PATH, "")
+            self._load_children(root)
+            root.setExpanded(True)
+        for col in range(1, len(self.COLUMNS)):
+            self.tree.resizeColumnToContents(col)
+
+    def _expanded(self, item: QTreeWidgetItem) -> None:
+        self._ensure_loaded(item)
+
+    def _ensure_loaded(self, item: QTreeWidgetItem) -> None:
+        """Charge les enfants d'un dossier paresseux la première fois qu'on en a besoin (ouverture ou recherche)."""
+        if item.data(0, PART_ID) is None or item.data(0, LOADED):
+            return
+        self._load_children(item)
+
+    def _load_children(self, item: QTreeWidgetItem) -> None:
+        item.setData(0, LOADED, True)
+        item.takeChildren()  # retire l'enfant d'attente qui portait la flèche d'expansion
+        part_id = item.data(0, PART_ID)
+        ok, records = attempt(self.banner, self._fetch_children, part_id, item.data(0, DIR_PATH))
+        if not ok:
+            return
+        local = self._local.get(part_id, False)
+        for rec in records:
+            child = QTreeWidgetItem(item)
+            self._decorate(child, rec, local)
+            if not rec.stream and rec.type_letters.startswith("d"):
+                child.setData(0, PART_ID, part_id)
+                child.setData(0, DIR_PATH, rec.path)
+                child.setData(0, LOADED, False)
+                QTreeWidgetItem(child)  # enfant d'attente : affiche la flèche sans charger le sous-arbre
+
+    def _fetch_children(self, part_id: int, parent_path: str) -> list[FileRecord]:
+        """Entrées directement contenues dans un dossier : requête bornée via la session portée par Context."""
+        query = select(FileRecord).where(
+            FileRecord.analysis_id == self.analysis_id, FileRecord.partition_id == part_id
+        )
+        if parent_path:
+            prefix = _like_escape(parent_path) + "/"
+            query = query.where(FileRecord.path.like(prefix + "%", escape="\\"))
+            query = query.where(~FileRecord.path.like(prefix + "%/%", escape="\\"))
+        else:
+            query = query.where(~FileRecord.path.like("%/%"))
+        query = query.order_by(FileRecord.path, FileRecord.inode)
+        # Le LIKE de SQLite ignore la casse : on confirme le parent exact côté Python.
+        return [r for r in self.ctx.db.scalars(query) if r.path.rpartition("/")[0] == parent_path]
+
     def find_item(self, path: str) -> QTreeWidgetItem | None:
-        """Élément de l'arborescence dont le chemin (depuis la partition, « / » compris) est donné."""
+        """Élément de l'arborescence dont le chemin (depuis la partition, « / » compris) est donné.
+
+        Déplie les dossiers paresseux au fil de la descente, puis ouvre les ancêtres trouvés.
+        """
         names = [n for n in path.strip("/").split("/") if n]
         for i in range(self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(i)
+            self._ensure_loaded(item)
             for name in names:
-                item = next((item.child(j) for j in range(item.childCount()) if item.child(j).text(0) == name), None)
-                if item is None:
+                child = next((item.child(j) for j in range(item.childCount()) if item.child(j).text(0) == name), None)
+                if child is None:
+                    item = None
                     break
+                item = child
+                self._ensure_loaded(item)
             if item is not None:
+                parent = item.parent()
+                while parent is not None:
+                    parent.setExpanded(True)
+                    parent = parent.parent()
                 return item
         return None
 
