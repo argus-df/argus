@@ -46,9 +46,13 @@ def test_desktop_entry_matches_application_id():
     cp.read(desktop, encoding="utf-8")
     entry = cp["Desktop Entry"]
     assert entry["Exec"].split()[0] == "argus-df-gui"
-    # Nom de base du .desktop, StartupWMClass et argument de setDesktopFileName doivent coïncider,
-    # sinon la barre des tâches ne relie pas la fenêtre à son lanceur sous Wayland/GNOME.
-    assert desktop.stem == "argus-df" == entry["StartupWMClass"]
+    # Deux mécanismes de regroupement dans la barre des tâches :
+    #  - sous Wayland, GNOME relie la fenêtre à son lanceur par l'app-id (setDesktopFileName), égal au
+    #    nom de base du fichier .desktop ;
+    #  - sous X11, il compare StartupWMClass à WM_CLASS, dont l'instance observée sur Kali est le nom
+    #    du binaire « argus-df-gui » (et non « argus-df »).
+    assert desktop.stem == "argus-df"
+    assert entry["StartupWMClass"] == "argus-df-gui"
     from argus.gui import app as gui_app
 
     assert 'setDesktopFileName("argus-df")' in inspect.getsource(gui_app)

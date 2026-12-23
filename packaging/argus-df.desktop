@@ -10,4 +10,4 @@ Terminal=false
 Categories=Utility;Security;System;
 Keywords=forensic;forensique;investigation;registre;navigateurs;
 StartupNotify=true
-StartupWMClass=argus-df
+StartupWMClass=argus-df-gui
