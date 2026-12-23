@@ -92,14 +92,20 @@ def list_users(db: Session, actor: Actor | None) -> list[User]:
 def login(db: Session, username: str, password: str) -> str:
     """Retourne un jeton de session. Un échec ne dit pas si le compte existe."""
     user = db.scalar(select(User).where(User.username == username))
-    if user is None or not user.active or not security.verify_password(user.password_hash, password):
+    # Toujours exécuter une vérification Argon2id, même pour un compte inconnu ou désactivé : sinon le
+    # temps de réponse révélerait l'existence du compte (Argon2id coûte des dizaines de ms, un arrêt
+    # anticipé ~1 ms). Pour un compte absent ou désactivé, on vérifie contre une empreinte factice aux
+    # mêmes paramètres ; le résultat est ignoré, seules les trois conditions ci-dessous décident.
+    empreinte = user.password_hash if (user is not None and user.active) else security.dummy_hash()
+    mot_de_passe_ok = security.verify_password(empreinte, password)
+    if user is None or not user.active or not mot_de_passe_ok:
         # On consigne l'identifiant tenté, visible dans « audit log » (colonne Détail), UNIQUEMENT si le
         # compte existe : un identifiant valide tenté avec un mauvais mot de passe est utile (compte réel
         # visé) et ne révèle aucun secret. Si aucun compte ne porte cette saisie, on n'écrit qu'« (compte
         # inconnu) » — ainsi un mot de passe tapé par erreur dans le champ identifiant (qui peut avoir la
-        # forme d'un identifiant valide) n'est jamais journalisé. Le ralentissement des essais répétés est
-        # assuré par Argon2id (verify_password), coûteux en mémoire et en temps ; pas de verrouillage de
-        # compte, pour ne jamais bloquer l'enquêteur sur son propre poste au milieu d'une investigation.
+        # forme d'un identifiant valide) n'est jamais journalisé. Argon2id (coûteux en mémoire et en temps)
+        # ralentit aussi les essais répétés ; pas de verrouillage de compte, pour ne jamais bloquer
+        # l'enquêteur sur son propre poste au milieu d'une investigation.
         tente = username if user is not None else "(compte inconnu)"
         audit.append(
             db,
