@@ -229,6 +229,54 @@ jobs:
           path: ${{ steps.archive.outputs.files }}
           if-no-files-found: error
 
+  paquet-deb:
+    name: Paquet Debian (.deb)
+    # Point 12 : construit le .deb (dossier autonome PyInstaller sous /opt/argus-df), vérifie qu'il
+    # n'installe que argus-df et argus-df-gui (jamais « argus » : conflit argus-server), l'installe et
+    # rejoue le parcours complet. needs: reference-images pour disposer de l'image E01 du smoke.
+    # Clé de dépôt APT : jamais en CI (geste de l'utilisateur, voir docs/distribution.md).
+    if: github.ref == 'refs/heads/main'
+    needs: reference-images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: reference-images
+          path: tests/data/
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Outils d'empaquetage Debian
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev debhelper lintian desktop-file-utils
+      - name: Construire le dossier autonome puis le .deb
+        run: bash scripts/construire_deb.sh
+      - name: Contrôles du paquet (aucune commande « argus »)
+        run: |
+          deb=$(ls dist/argus-df_*.deb)
+          dpkg-deb --contents "$deb" | grep -E '\./usr/bin/argus-df(-gui)?$'
+          if dpkg-deb --contents "$deb" | grep -Eq '\./usr/bin/argus$'; then
+            echo "ERREUR : commande argus interdite (conflit argus-server)" >&2; exit 1
+          fi
+          lintian --no-tag-display-limit "$deb" || true   # informatif au début
+      - name: Installer et éprouver le paquet
+        run: |
+          deb=$(ls dist/argus-df_*.deb)
+          sudo apt-get install -y "./$deb"
+          argus-df --version
+          desktop-file-validate /usr/share/applications/argus-df.desktop
+          python3 scripts/smoke_dist.py /opt/argus-df tests/data/disks/disk-mbr.E01
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paquet-deb
+          path: dist/argus-df_*.deb
+          if-no-files-found: error
+
   nist-validation:
     # Job séparé, en parallèle des tests : la suite classique n'est pas ralentie.
     name: Validation NIST CFReDS, récupération (${{ matrix.os }})

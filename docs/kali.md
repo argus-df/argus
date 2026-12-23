@@ -97,7 +97,9 @@ cohabite donc avec `argus-server`.
 
 ## Ce que Kali 2026.4 propose déjà (relevé du 17 décembre 2026)
 
-Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets de la distribution.
+Ce relevé a servi à décider de l'empaquetage `.deb`. Conclusion (voir [distribution.md](distribution.md)) :
+le paquet embarque sa charge utile plutôt que de s'appuyer sur les paquets Python de la distribution,
+`python3-libewf` y étant trop ancien ; `fls`/`icat` de Kali restent utiles pour une contre-expertise.
 
 | Paquet Kali | Version | Pour ARGUS DF |
 | --- | --- | --- |
@@ -119,11 +121,15 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
   bureau, elle a aussi été ouverte jusqu'à la connexion sous Wayland natif. Aucun essai au clavier par une
   personne n'est consigné.
 - **Nom et icône de la fenêtre.** Depuis `setDesktopFileName("argus-df")`, la fenêtre ne s'annonce plus
-  comme `python3` (confirmé sur un poste Kali 2026.1). Restent à faire : une icône d'application (aucune
-  ressource dans le dépôt) et l'installation du fichier `packaging/argus-df.desktop` à l'échelle du système,
-  que le paquet Debian apportera.
+  comme `python3` (confirmé sur un poste Kali 2026.1). Le paquet `.deb` fournit désormais l'icône
+  (`packaging/argus-df.svg`) et installe le fichier `.desktop`. Reste l'alignement de `StartupWMClass`
+  avec la classe de fenêtre réelle observée sur Kali (`argus-df-gui` / `ARGUS DF`), suivi comme un
+  correctif d'interface.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
-- **Paquet.** Il n'existe pas encore de paquet `.deb`.
+- **Paquet.** Un paquet `.deb` est désormais fourni : fichiers sous `packaging/debian/`, construction par
+  `scripts/construire_deb.sh`, documentation dans [distribution.md](distribution.md). Il embarque la charge
+  utile autonome sous `/opt/argus-df` (il n'utilise pas le `python3-libewf` trop ancien de Kali) et
+  n'installe que `argus-df` et `argus-df-gui`. Construction et vérification sous Linux/Kali, pas sous Windows.
 - **Bibliothèques absentes.** Le relevé `ldd` du job liste de nombreuses bibliothèques absentes.
   Presque toutes concernent des modules Qt qu'ARGUS DF ne charge pas (WebEngine, pilotes SQL,
   thème GTK, 3D). Le relevé est publié en artefact `kali-rolling` de chaque run.
