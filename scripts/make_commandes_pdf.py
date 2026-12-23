@@ -31,6 +31,7 @@ LARGEUR = A4[0] - 36 * mm
 GROUPES = [
     ("", "Démarrer et se connecter", "L'espace de travail, la session et l'interface graphique."),
     ("user", "Comptes", "Réservé à l'administrateur."),
+    ("habilitation", "Habilitations", "L'administrateur atteste qu'une personne est certifiée pour un domaine d'actes sensibles (acquisition)."),
     ("case", "Dossiers d'enquête", "Un dossier, ses affectations et sa clôture à deux personnes."),
     ("evidence", "Preuves, analyse et récupération", "De l'enregistrement d'une image disque à l'extraction d'un fichier."),
     ("acquisition", "Acquisition d'un support", "Copier un disque en image forensique (E01 ou RAW), sous mandat et double validation."),
@@ -53,6 +54,9 @@ COMMANDES: dict[str, tuple[str, str]] = {
     "user add": ("user.create", 'argus-df user add tech1 --nom "A. Diop" --niveau 2'),
     "user list": ("user.list", "argus-df user list"),
     "user disable": ("user.disable", "argus-df user disable tech1"),
+    "habilitation grant": ("habilitation.grant", 'argus-df habilitation grant expert1 acquisition --certificat "ISO 27037 / attest. 2026-14" --jusqu-au 2027-06-30'),
+    "habilitation revoke": ("habilitation.revoke", "argus-df habilitation revoke expert1 acquisition"),
+    "habilitation list": ("habilitation.list", "argus-df habilitation list expert1"),
     "case create": ("case.create", 'argus-df case create CASE-2026-001 --titre "Clé USB saisie" --reference "Réquisition 12/2026"'),
     "case list": (SESSION, "argus-df case list"),
     "case show": ("case.show", "argus-df case show CASE-2026-001"),
@@ -107,6 +111,7 @@ COMMANDES: dict[str, tuple[str, str]] = {
 # Nom lisible des arguments : (dans la syntaxe, explication quand la CLI n'en donne pas).
 ARGUMENTS = {
     "username": ("identifiant", "Identifiant du compte."),
+    "domaine": ("domaine", "Domaine d'actes sensibles, ex. acquisition."),
     "number": ("dossier", "Numéro du dossier, ex. CASE-2026-001."),
     "approval_id": ("demande", "Numéro de la demande, donné par « case show »."),
     "path": ("image", "Image disque RAW ou E01 (premier segment)."),
