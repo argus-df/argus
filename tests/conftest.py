@@ -101,7 +101,7 @@ class Workspace:
 @pytest.fixture
 def workspace(tmp_path) -> Workspace:
     """Admin, un opérateur, un technicien, deux experts affectés à CASE ; un technicien non affecté."""
-    from argus.services import accounts, cases, setup
+    from argus.services import accounts, cases, habilitations, setup
 
     setup.initialize(resolve_home(tmp_path), "admin", "Administrateur", ADMIN_PW, KEY_PP)
     ws = Workspace(tmp_path / "home")
@@ -112,6 +112,9 @@ def workspace(tmp_path) -> Workspace:
     cases.create_case(ws.db, admin, CASE, "Fraude bancaire", "DSC", "Réquisition 42/2026")
     for username in ("ope", "tech", "expert", "expert2"):
         cases.assign(ws.db, admin, CASE, username)
+    # Les deux experts sont habilités pour l'acquisition (garde-fou certification, phase 8).
+    for username in ("expert", "expert2"):
+        habilitations.grant(ws.db, admin, username, "acquisition", "Attestation de test ISO 27037")
     yield ws
     ws.db.close()
     ws.db.get_bind().dispose()

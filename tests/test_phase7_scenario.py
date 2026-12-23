@@ -30,6 +30,9 @@ def test_acquisition_sous_mandat_et_double_validation(tmp_path, fat16):
     argus(home, "case", "create", CASE, "--titre", "Saisie d'un disque", "--reference", "Réquisition 9/2026")
     argus(home, "case", "assign", CASE, "diop")
     argus(home, "case", "assign", CASE, "sow")
+    # Garde-fou certification : les deux experts doivent être habilités pour l'acquisition.
+    argus(home, "habilitation", "grant", "diop", "acquisition", "--certificat", "ISO 27037 / attest. 2026-14")
+    argus(home, "habilitation", "grant", "sow", "acquisition", "--certificat", "ISO 27037 / attest. 2026-15")
     argus(home, "logout")
 
     # Le premier expert demande l'acquisition ; il ne peut pas l'approuver lui-même.
