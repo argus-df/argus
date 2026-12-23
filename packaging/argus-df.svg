@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="ARGUS DF">
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="#0f2233"/>
+  <path d="M16 64 C40 34 88 34 112 64 C88 94 40 94 16 64 Z" fill="none" stroke="#2fb8c6" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="64" cy="64" r="20" fill="#2fb8c6"/>
+  <circle cx="64" cy="64" r="9" fill="#0f2233"/>
+  <circle cx="71" cy="57" r="4" fill="#eafcff"/>
+</svg>

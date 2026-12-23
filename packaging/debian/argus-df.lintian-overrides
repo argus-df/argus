@@ -1,0 +1,8 @@
+# ARGUS DF installe un environnement autonome sous /opt (Python + Qt/PySide6
+# LGPL + libewf LGPL + The Sleuth Kit), construit par PyInstaller. Les
+# avertissements ci-dessous sont attendus pour un paquet « vendor » autonome :
+# voir packaging/debian/copyright et docs/distribution.md. Liste de départ, à
+# réajuster après la première construction réelle sous Debian/Kali.
+argus-df: embedded-library
+argus-df: unstripped-binary-or-object [opt/argus-df/*]
+argus-df: dir-or-file-in-opt [opt/argus-df/*]

@@ -1,0 +1,36 @@
+Source: argus-df
+Section: utils
+Priority: optional
+Maintainer: Projet ARGUS DF <argus-df@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/argus-df/argus
+Rules-Requires-Root: no
+
+Package: argus-df
+Architecture: amd64
+Depends: ${misc:Depends}, libc6
+Recommends: libegl1,
+            libgl1,
+            libxkbcommon0,
+            libfontconfig1,
+            libdbus-1-3,
+            libglib2.0-0t64
+Suggests: libxcb-cursor0
+Description: plateforme d'investigation numérique en lecture seule (démonstrateur)
+ ARGUS DF (Digital Forensics) analyse des images disque déjà acquises et en
+ clair : dossiers d'enquête avec chaîne de conservation, partitions et systèmes
+ de fichiers, récupération de fichiers supprimés, artefacts Windows (registre et
+ navigateurs), chronologie et rapports PDF signés. L'interface est en français.
+ .
+ Le paquet installe un environnement autonome sous /opt/argus-df (Python, Qt via
+ PySide6, The Sleuth Kit via pytsk3 et libewf embarqués) et met sur le PATH les
+ deux commandes « argus-df » (ligne de commande) et « argus-df-gui » (interface
+ graphique), plus un fichier .desktop pour le bureau.
+ .
+ Il n'installe AUCUNE commande « argus » : il cohabite avec le paquet
+ argus-server de Debian et de Kali, qui fournit /usr/sbin/argus.
+ .
+ Les bibliothèques graphiques du bureau (libegl1, libgl1, libxkbcommon0,
+ libfontconfig1, libdbus-1-3, libglib2.0-0t64) ne sont nécessaires qu'à
+ l'interface ; la ligne de commande s'en passe, d'où leur rang de recommandation.

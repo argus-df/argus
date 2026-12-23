@@ -1,0 +1,6 @@
+#!/bin/sh
+# Lanceur de la ligne de commande ARGUS DF.
+# La charge utile autonome (Python + bibliothèques embarquées) est sous
+# /opt/argus-df. On n'installe jamais de commande « argus » : conflit avec
+# argus-server (/usr/sbin/argus) de Debian et Kali.
+exec /opt/argus-df/argus-df "$@"

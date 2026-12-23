@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lanceur de l'interface graphique ARGUS DF.
+# Même charge utile autonome que argus-df, sous /opt/argus-df. Le fichier
+# .desktop appelle cette commande (Exec=argus-df-gui).
+exec /opt/argus-df/argus-df-gui "$@"

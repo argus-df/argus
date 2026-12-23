@@ -1,0 +1,41 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ARGUS DF
+Upstream-Contact: Projet ARGUS DF <argus-df@users.noreply.github.com>
+Source: https://github.com/argus-df/argus
+
+Files: *
+Copyright: 2026 Projet ARGUS DF
+License: Apache-2.0
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ use these files except in compliance with the License. You may obtain a copy
+ of the License at <https://www.apache.org/licenses/LICENSE-2.0>.
+ .
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ .
+ On Debian systems, the full text of the Apache License version 2.0 can be
+ found in the file /usr/share/common-licenses/Apache-2.0.
+
+Comment:
+ Le paquet binaire installe sous /opt/argus-df un environnement autonome
+ construit par PyInstaller (recette : packaging/argus.spec). Cet environnement
+ embarque des composants tiers qui conservent chacun leur propre licence. Les
+ deux principaux sont utilisés sous LGPL version 3, sans modification :
+ .
+   - Qt, PySide6 et Shiboken6
+     <https://download.qt.io/official_releases/QtForPython/>
+   - libewf / libewf-python
+     <https://github.com/libyal/libewf>
+ .
+ D'autres composants (The Sleuth Kit via pytsk3, SQLAlchemy, Alembic,
+ argon2-cffi, cryptography, Pillow, reportlab, regipy, typer, rich, tzdata)
+ gardent leurs licences respectives. Le texte de licence de chaque composant se
+ trouve dans /opt/argus-df/_internal/<composant>.dist-info/ ; un récapitulatif
+ des bibliothèques LGPL est installé dans
+ /usr/share/doc/argus-df/LICENCES-TIERCES.md.
+ .
+ Sur les systèmes Debian, le texte de la LGPL version 3 se trouve dans le
+ fichier /usr/share/common-licenses/LGPL-3.

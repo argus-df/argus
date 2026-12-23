@@ -1,0 +1,45 @@
+#!/usr/bin/make -f
+# Empaquetage ARGUS DF : la charge utile est le dossier autonome déjà construit
+# par PyInstaller (packaging/argus.spec), installé tel quel sous /opt/argus-df.
+# Rien n'est compilé ici ; on ne touche donc pas aux paquets Python de la
+# distribution (le python3-libewf de Kali est trop ancien, voir docs/kali.md).
+
+export DH_VERBOSE = 1
+
+# Dossier autonome produit par :
+#   uv run pyinstaller packaging/argus.spec --noconfirm
+# Surchargeable : BUNDLE=/chemin/vers/argus-df dpkg-buildpackage ...
+BUNDLE ?= dist/argus-df
+PREFIX = /opt/argus-df
+PKGDIR = debian/argus-df
+
+%:
+	dh $@
+
+# Aucune étape de compilation : la charge utile est déjà construite.
+override_dh_auto_configure:
+override_dh_auto_build:
+override_dh_auto_test:
+override_dh_auto_clean:
+
+override_dh_auto_install:
+	test -x "$(BUNDLE)/argus-df"
+	test -x "$(BUNDLE)/argus-df-gui"
+	# Charge utile autonome sous /opt (cohabite avec argus-server).
+	install -d "$(PKGDIR)$(PREFIX)"
+	cp -a "$(BUNDLE)/." "$(PKGDIR)$(PREFIX)/"
+	# Lanceurs sur le PATH : uniquement argus-df et argus-df-gui.
+	install -D -m0755 debian/wrappers/argus-df "$(PKGDIR)/usr/bin/argus-df"
+	install -D -m0755 debian/wrappers/argus-df-gui "$(PKGDIR)/usr/bin/argus-df-gui"
+
+# La charge utile embarque ses propres bibliothèques : ne pas en déduire de
+# dépendances, ne pas les dépouiller, ne pas les normaliser.
+override_dh_shlibdeps:
+override_dh_strip:
+override_dh_dwz:
+override_dh_strip_nondeterminism:
+
+# dh_fixperms remet les permissions : on réaffirme le bit exécutable des deux
+# exécutables autonomes sous /opt.
+execute_after_dh_fixperms:
+	chmod 0755 "$(PKGDIR)$(PREFIX)/argus-df" "$(PKGDIR)$(PREFIX)/argus-df-gui"

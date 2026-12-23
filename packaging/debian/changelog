@@ -1,0 +1,11 @@
+argus-df (0.1.0) unstable; urgency=medium
+
+  * Premier paquet Debian/Kali d'ARGUS DF (démonstrateur, version 0).
+    - Charge utile autonome (PyInstaller) installée sous /opt/argus-df :
+      Python, Qt (PySide6), The Sleuth Kit (pytsk3) et libewf embarqués ; aucune
+      dépendance à PyPI ni à GitHub au moment de l'installation.
+    - Lanceurs « argus-df » et « argus-df-gui » sur le PATH. Aucune commande
+      « argus » : cohabite avec le paquet argus-server (/usr/sbin/argus).
+    - Fichier .desktop et icône pour l'intégration bureau.
+
+ -- Projet ARGUS DF <argus-df@users.noreply.github.com>  Wed, 23 Dec 2026 00:00:00 +0000
