@@ -147,6 +147,31 @@ def test_failed_login_is_logged_without_revealing_account(workspace):
     assert "mauvais" not in last.params, "le mot de passe ne doit jamais être journalisé"
 
 
+def test_login_verifie_toujours_un_mot_de_passe(workspace, monkeypatch):
+    # Le temps de réponse ne doit pas révéler l'existence d'un compte : verify_password (Argon2id) est
+    # appelé une fois par tentative, y compris pour un compte inconnu ou désactivé (vérifié contre une
+    # empreinte factice). Test du branchement, pas chronométré (instable en CI).
+    from argus.core import security
+
+    # Préparé avant le patch : workspace.actor() se connecte (donc appelle verify_password).
+    admin = workspace.actor("admin")
+    accounts.disable_user(workspace.db, admin, "ope")
+
+    appels = []
+    vrai = security.verify_password
+    monkeypatch.setattr(security, "verify_password", lambda h, p: (appels.append(h), vrai(h, p))[1])
+
+    with pytest.raises(ValidationError):  # compte existant, mauvais mot de passe
+        accounts.login(workspace.db, "tech", "mauvais-mot-de-passe")
+    with pytest.raises(ValidationError):  # compte inconnu
+        accounts.login(workspace.db, "fantome", "x" * 12)
+    with pytest.raises(ValidationError):  # compte désactivé
+        accounts.login(workspace.db, "ope", USER_PW)
+
+    assert len(appels) == 3, "verify_password doit être appelé une fois par tentative"
+    assert appels.count(security.dummy_hash()) == 2, "compte inconnu et désactivé : empreinte factice"
+
+
 def test_short_password_rejected(workspace):
     with pytest.raises(ValidationError):
         accounts.create_user(workspace.db, workspace.actor("admin"), "court", "Court", 1, "court")

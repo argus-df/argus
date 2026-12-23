@@ -34,6 +34,21 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+_dummy_hash_cache: str | None = None
+
+
+def dummy_hash() -> str:
+    """Empreinte factice, aux mêmes paramètres Argon2id, calculée une fois puis mise en cache.
+
+    Elle sert à toujours exécuter une vérification Argon2id à la connexion, même quand le compte est
+    inconnu ou désactivé, pour que le temps de réponse ne révèle pas l'existence d'un compte.
+    """
+    global _dummy_hash_cache
+    if _dummy_hash_cache is None:
+        _dummy_hash_cache = _hasher.hash("mot-de-passe-factice-argus")
+    return _dummy_hash_cache
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(32)
 
