@@ -54,23 +54,24 @@ def test_desktop_entry_matches_application_id():
     assert 'setDesktopFileName("argus-df")' in inspect.getsource(gui_app)
 
 
-def test_failed_login_records_attempted_identifier_in_the_log(workspace):
-    # Point 7 : un identifiant tenté de forme valide est consigné tel quel et devient visible dans
-    # « audit log » (colonne Détail), ce qui permet de repérer un balayage de comptes.
+def test_failed_login_on_existing_account_records_the_identifier(workspace):
+    # Point 7 : un compte existant visé avec un mauvais mot de passe voit son identifiant consigné et
+    # visible dans « audit log » (colonne Détail) — utile pour repérer un compte réellement ciblé.
     with pytest.raises(ValidationError):
-        accounts.login(workspace.db, "inconnu", "peu-importe-0000")
+        accounts.login(workspace.db, "tech", "mauvais-mot-de-passe-0000")
     entry = audit.last_entry(workspace.db)
     assert (entry.action, entry.outcome) == ("auth.login", "refuse")
-    assert "inconnu" in entry.detail
+    assert "tech" in entry.detail
 
 
 def test_failed_login_never_stores_a_password_typed_as_username(workspace):
-    # Point 7 (suite) : si la saisie du champ identifiant n'a pas la forme d'un identifiant — cas
-    # typique d'un mot de passe tapé par erreur — on ne garde qu'une mention neutre, jamais la valeur.
-    secret = "Mon-Mot-De-Passe-Secret!"
+    # Point 7 (suite) : si aucun compte ne porte la saisie du champ identifiant — cas d'un mot de passe
+    # tapé par erreur, même s'il a la forme d'un identifiant valide — on ne garde qu'« (compte inconnu) »,
+    # jamais la valeur saisie.
+    secret = "motdepasse2026"  # forme d'identifiant valide, mais aucun compte ne le porte
     with pytest.raises(ValidationError):
         accounts.login(workspace.db, secret, "")
     entry = audit.last_entry(workspace.db)
     assert secret not in entry.detail
     assert secret not in entry.params  # params est le JSON canonique stocké
-    assert "format d'identifiant invalide" in entry.detail
+    assert "(compte inconnu)" in entry.detail
