@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from argus.core import clock
-from argus.core.models import Assignment, Case
+from argus.core.models import Assignment, Case, Habilitation
 
 
 class Level(IntEnum):
@@ -47,6 +47,10 @@ ADMIN_ACTIONS = {
     "case.assign",
     "case.revoke",
     "audit.log",
+    # Habilitation d'une personne à un domaine d'actes sensibles (liée à sa certification).
+    "habilitation.grant",
+    "habilitation.revoke",
+    "habilitation.list",
 }
 
 # Actions sur le contenu d'un dossier : affectation active + niveau minimal.
@@ -96,6 +100,17 @@ WRITE_ACTIONS = {
     "acquisition.request", "acquisition.approve", "acquisition.run",
 }  # fmt: skip
 
+# Domaines d'habilitation. Un acte sensible n'est permis qu'avec une habilitation active pour son
+# domaine (en plus du niveau et de l'affectation). L'administrateur l'enregistre (voir ADMIN_ACTIONS).
+KNOWN_DOMAINS = {"acquisition"}  # modules 3-4 ajouteront « dechiffrement », « mots_de_passe »
+
+# Action sensible -> domaine requis. La consultation (acquisition.view) n'en relève pas.
+HABILITATION_DOMAINS: dict[str, str] = {
+    "acquisition.request": "acquisition",
+    "acquisition.approve": "acquisition",
+    "acquisition.run": "acquisition",
+}
+
 # Actions hors dossier : niveau minimal.
 GLOBAL_ACTIONS: dict[str, int] = {
     "audit.verify": Level.OPERATEUR,
@@ -133,6 +148,18 @@ def has_active_assignment(db: Session, user_id: int, case_id: int) -> bool:
     return any(a.expires_at is None or a.expires_at > now for a in rows)
 
 
+def has_active_habilitation(db: Session, user_id: int, domain: str) -> bool:
+    now = clock.now_iso()
+    rows = db.scalars(
+        select(Habilitation).where(
+            Habilitation.user_id == user_id,
+            Habilitation.domain == domain,
+            Habilitation.revoked_at.is_(None),
+        )
+    )
+    return any(h.expires_at is None or h.expires_at > now for h in rows)
+
+
 def check(db: Session, actor: Actor | None, action: str, case: Case | None = None) -> str | None:
     """Retourne None si l'action est permise, sinon le motif du refus."""
     if actor is None:
@@ -164,6 +191,14 @@ def check(db: Session, actor: Actor | None, action: str, case: Case | None = Non
                 return f"Niveau insuffisant : {LEVEL_LABELS[Level(CASE_ACTIONS[action])]} requis."
         if action in WRITE_ACTIONS and case.status == "cloture":
             return "Dossier clôturé : il est en lecture seule."
+        # Acte sensible : exiger une habilitation active pour le domaine (l'administrateur, lui,
+        # n'atteint pas ce point — ces actions ne sont pas dans ADMIN_CASE_ACTIONS).
+        domain = HABILITATION_DOMAINS.get(action)
+        if domain is not None and not has_active_habilitation(db, actor.user_id, domain):
+            return (
+                f"Habilitation requise : aucune habilitation active pour « {domain} ». "
+                "L'administrateur doit l'enregistrer (« habilitation grant »)."
+            )
         return None
 
     return f"Action inconnue : {action}."
