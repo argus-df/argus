@@ -895,14 +895,14 @@ def acquisition_run(
         console.print(f"  Support       : {escape(acq.device_model or '?')} / n° {escape(acq.device_serial or '?')}")
 
 
-def _acq_dict(a) -> dict[str, Any]:
+def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
     return {
         "id": a.id, "format": a.fmt, "statut": a.status, "verification": a.verify_status,
         "source": a.source, "source_type": a.source_kind, "image": a.out_path,
         "outil": (a.tool + " " + a.tool_version).strip(), "sha256": a.sha256,
         "sha256_source_inscrit": a.acquired_sha1, "bloqueur": a.write_blocker,
         "support": {"modele": a.device_model, "serie": a.device_serial, "taille": a.device_size},
-        "evidence_id": a.evidence_id, "cree_le": a.started_at, "termine_le": a.finished_at,
+        "evidence_id": a.evidence_id, "preuve": preuve, "cree_le": a.started_at, "termine_le": a.finished_at,
     }
 
 
@@ -911,14 +911,19 @@ def _acq_dict(a) -> dict[str, Any]:
 def acquisition_list(number: str, as_json: JsonOpt = False) -> None:
     """Liste les acquisitions d'un dossier."""
     with open_db() as db:
-        data = [_acq_dict(a) for a in acquisition_service.list_acquisitions(db, current_actor(db), number)]
+        acq_actor = current_actor(db)
+        data = [
+            _acq_dict(a, acquisition_service.evidence_label(db, a))
+            for a in acquisition_service.list_acquisitions(db, acq_actor, number)
+        ]
     if as_json:
         return emit_json(data)
-    table = Table("N°", "Format", "Statut", "Vérif.", "Source", "Image", "Outil")
+    table = Table("N°", "Format", "Statut", "Vérif.", "Source", "Image", "Preuve", "Outil")
     for a in data:
         table.add_row(
             str(a["id"]), a["format"], a["statut"], a["verification"] or "-",
-            escape(a["source"]), escape(Path(a["image"]).name if a["image"] else "-"), escape(a["outil"] or "-"),
+            escape(a["source"]), escape(Path(a["image"]).name if a["image"] else "-"),
+            a["preuve"] or "-", escape(a["outil"] or "-"),
         )  # fmt: skip
     console.print(table)
     console.print(f"{len(data)} acquisition(s) — dossier {number}")
@@ -929,7 +934,11 @@ def acquisition_list(number: str, as_json: JsonOpt = False) -> None:
 def acquisition_show(number: str, as_json: JsonOpt = False) -> None:
     """Détaille les acquisitions d'un dossier (source, image, empreintes, état du support)."""
     with open_db() as db:
-        data = [_acq_dict(a) for a in acquisition_service.list_acquisitions(db, current_actor(db), number)]
+        acq_actor = current_actor(db)
+        data = [
+            _acq_dict(a, acquisition_service.evidence_label(db, a))
+            for a in acquisition_service.list_acquisitions(db, acq_actor, number)
+        ]
     if as_json:
         return emit_json(data)
     for a in data:
@@ -937,6 +946,7 @@ def acquisition_show(number: str, as_json: JsonOpt = False) -> None:
         console.print(f"[bold]Acquisition n° {a['id']}[/bold] — {a['format']} — {a['statut']} — vérif. {verdict}")
         console.print(f"  Source  : {escape(a['source'])} ({a['source_type']})")
         console.print(f"  Image   : {escape(a['image'] or '-')}")
+        console.print(f"  Preuve  : {a['preuve'] or '-'}")
         console.print(f"  Outil   : {escape(a['outil'] or '-')}")
         console.print(f"  SHA-256 : {a['sha256'] or '-'}")
         if a["bloqueur"]:

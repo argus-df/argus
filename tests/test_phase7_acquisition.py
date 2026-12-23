@@ -14,12 +14,12 @@ import shutil
 
 import pytest
 
-from argus.core import audit
+from argus.core import audit, clock
 from argus.core.errors import NotFound, PermissionDenied, ValidationError
 from argus.core.hashing import hash_files
-from argus.core.models import Evidence
+from argus.core.models import Acquisition, Evidence
 from argus.forensics import acquire
-from argus.services import acquisition, cases
+from argus.services import acquisition, cases, evidence
 from conftest import CASE
 from pathlib import Path
 
@@ -98,6 +98,26 @@ def test_request_refuse_dossier_cloture(workspace, fat16):
 def test_view_refuse_non_affecte(workspace):
     with pytest.raises(PermissionDenied):
         acquisition.list_acquisitions(workspace.db, workspace.actor("outsider"), CASE)
+
+
+def test_evidence_label_pointe_vers_la_preuve(workspace, fat16):
+    """L'acquisition expose la référence de la preuve qu'elle a inscrite (E-01)."""
+    ws, (raw, _) = workspace, fat16
+    ev = evidence.add_evidence(ws.db, ws.actor("expert"), CASE, raw, "S-1")
+    assert ev.label == "E-01"
+    # Une acquisition approuvée, liée à cette preuve (sans exécuter d'outil).
+    ap = acquisition.request(ws.db, ws.actor("expert"), CASE, str(raw), "ewf", "S-700")
+    acq = Acquisition(
+        case_id=cases.find_case(ws.db, CASE).id, approval_id=ap.id, actor_id=ws.actor("expert").user_id,
+        started_at=clock.now_iso(), status="terminee", source=str(raw),
+        source_kind="fichier", fmt="ewf", argus_version="test", evidence_id=ev.id,
+    )
+    ws.db.add(acq)
+    ws.db.flush()
+    assert acquisition.evidence_label(ws.db, acq) == "E-01"
+    # Sans preuve liée (acquisition en échec, par exemple) : aucune référence.
+    acq.evidence_id = None
+    assert acquisition.evidence_label(ws.db, acq) is None
 
 
 # --- Acquisition réelle (ewfacquire / dc3dd) ---------------------------------------

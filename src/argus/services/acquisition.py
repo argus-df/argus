@@ -184,3 +184,11 @@ def list_acquisitions(db: Session, actor: Actor | None, number: str) -> list[Acq
     case = find_case(db, number)
     with operation(db, actor, "acquisition.view", case=case, case_number=number):
         return list(db.scalars(select(Acquisition).where(Acquisition.case_id == case.id).order_by(Acquisition.id)))
+
+
+def evidence_label(db: Session, acq: Acquisition) -> str | None:
+    """Référence de la preuve inscrite par cette acquisition (ex. « E-01 »), si elle existe."""
+    if acq.evidence_id is None:
+        return None
+    ev = db.get(Evidence, acq.evidence_id)
+    return ev.label if ev is not None else None
