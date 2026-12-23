@@ -14,8 +14,8 @@ Exécution : <https://github.com/argus-df/argus/actions/runs/47658639015> (avant
 
 Les archives se trouvent dans les artefacts de l'exécution de la CI :
 
-- `argus-df-0.1.0-windows-x64` contient `argus-df-0.1.0-windows-x64.zip` ;
-- `argus-df-0.1.0-linux-x64` contient `argus-df-0.1.0-linux-x64.tar.gz`.
+- `argus-df-0.2.0.dev0-windows-x64` contient `argus-df-0.2.0.dev0-windows-x64.zip` ;
+- `argus-df-0.2.0.dev0-linux-x64` contient `argus-df-0.2.0.dev0-linux-x64.tar.gz`.
 
 Chaque archive est accompagnée de son empreinte SHA-256, dans un fichier `.sha256`.
 
@@ -26,7 +26,7 @@ argus-df\argus-df.exe init --admin admin --nom "Administrateur"
 argus-df\argus-df-gui.exe                  # ou : argus-df\argus-df.exe gui
 
 # Linux
-tar -xzf argus-df-0.1.0-linux-x64.tar.gz
+tar -xzf argus-df-0.2.0.dev0-linux-x64.tar.gz
 ./argus-df/argus-df --version
 ./argus-df/argus-df-gui
 ```
@@ -70,7 +70,7 @@ Chaque étape exerce une bibliothèque embarquée : libewf, The Sleuth Kit, Pill
 Sous Windows comme sous Linux, l'essai donne :
 
 ```
-ARGUS 0.1.0 : 2 partitions, 114 entrées, 364 événements, rapport CASE-2026-901-R001
+ARGUS 0.2.0.dev0 : 2 partitions, 114 entrées, 364 événements, rapport CASE-2026-901-R001
 Exécutable conforme.
 ```
 
@@ -151,7 +151,7 @@ PyInstaller ne cible que le système courant, le paquet Linux se construit sous 
 ### Installer
 
 ```
-sudo apt install ./argus-df_0.1.0_amd64.deb
+sudo apt install ./argus-df_0.2.0.dev0_amd64.deb
 argus-df --version
 argus-df-gui
 ```

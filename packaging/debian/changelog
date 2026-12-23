@@ -1,4 +1,4 @@
-argus-df (0.1.0) unstable; urgency=medium
+argus-df (0.2.0.dev0) unstable; urgency=medium
 
   * Premier paquet Debian/Kali d'ARGUS DF (démonstrateur, version 0).
     - Charge utile autonome (PyInstaller) installée sous /opt/argus-df :

@@ -50,8 +50,8 @@ Les archives `argus-df-<version>-linux-x64.tar.gz` sont produites par la CI (voi
 [distribution.md](distribution.md)).
 
 ```
-sha256sum -c argus-df-0.1.0-linux-x64.tar.gz.sha256
-tar -xzf argus-df-0.1.0-linux-x64.tar.gz
+sha256sum -c argus-df-0.2.0.dev0-linux-x64.tar.gz.sha256
+tar -xzf argus-df-0.2.0.dev0-linux-x64.tar.gz
 ./argus-df/argus-df --version
 ./argus-df/argus-df-gui
 ```
