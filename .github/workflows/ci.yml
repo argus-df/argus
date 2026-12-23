@@ -108,8 +108,11 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
-      - name: Outils d'acquisition (E01, RAW, état du support)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ewf-tools dc3dd hdparm smartmontools
+      - name: Outils d'acquisition (E01, RAW, état du support) et bibliothèques de Qt
+        # Qt : le greffon pytest-qt (installé avec PySide6) importe QtGui au démarrage de pytest, même
+        # sans test d'interface ; sans ces bibliothèques, la collecte plante sur « libEGL.so.1 »
+        # (comme le job « Tests »). On ajoute donc les mêmes paquets Qt qu'ailleurs.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ewf-tools dc3dd hdparm smartmontools libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: uv sync
       - name: Tests d'acquisition (phase 7, ewfacquire et dc3dd réellement exercés)
         run: uv run pytest tests/test_phase7_acquisition.py tests/test_phase7_scenario.py -v -rs
