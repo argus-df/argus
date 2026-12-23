@@ -52,7 +52,7 @@ for outil in dpkg-buildpackage dpkg-parsechangelog dh; do
 done
 if [ -n "$manquants" ]; then
   echo "ERREUR : outils manquants :$manquants" >&2
-  echo "Sous Debian/Kali : sudo apt-get install -y dpkg-dev debhelper lintian" >&2
+  echo "Sous Debian/Kali : sudo apt-get install -y build-essential dpkg-dev debhelper lintian" >&2
   exit 1
 fi
 

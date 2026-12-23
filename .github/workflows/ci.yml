@@ -94,7 +94,7 @@ jobs:
   interface-ecran:
     # Point 8 de la relecture : l'interface n'était essayée qu'avec QT_QPA_PLATFORM=offscreen. Ici elle
     # tourne sur de vrais chemins d'affichage : un serveur X11 (Xvfb, greffon « xcb », qui demande
-    # libxcb-cursor0) puis un compositeur Wayland sans écran (Weston, greffon « wayland » fourni par la
+    # libxcb-cursor0 et les autres bibliothèques xcb d'exécution) puis un compositeur Wayland sans écran (Weston, greffon « wayland » fourni par la
     # roue PySide6) — tout cela invisible hors écran. conftest.py ne force « offscreen » que si
     # QT_QPA_PLATFORM est absent (setdefault), donc fixer « xcb » ou « wayland » par étape suffit.
     name: Interface sur affichage réel (X11 Xvfb, Wayland Weston)
@@ -114,8 +114,13 @@ jobs:
       - name: Bibliothèques de Qt, serveur X virtuel et compositeur Wayland
         run: |
           sudo apt-get update
+          # Greffon « xcb » de Qt 6 : --no-install-recommends ne tire pas les bibliothèques xcb
+          # recommandées ; on les liste donc toutes, sinon QApplication avorte (SIGABRT) sous Xvfb.
           sudo apt-get install -y --no-install-recommends \
-            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libxcb-cursor0 xvfb weston
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 libxcb-xkb1 \
+            xvfb weston
       - run: uv sync
       - name: Fenêtres de l'interface sous X11 (Xvfb)
         env:
@@ -253,7 +258,9 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Outils d'empaquetage Debian
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev debhelper lintian desktop-file-utils
+        # build-essential : dépendance de construction implicite exigée par dpkg-buildpackage
+        # (dpkg-checkbuilddeps), même si le paquet ne compile rien.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential dpkg-dev debhelper lintian desktop-file-utils
       - name: Construire le dossier autonome puis le .deb
         run: bash scripts/construire_deb.sh
       - name: Contrôles du paquet (aucune commande « argus »)

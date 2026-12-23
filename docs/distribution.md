@@ -139,7 +139,7 @@ cohabite donc avec le paquet `argus-server` de Debian et de Kali, qui fournit
 
 ```
 # Sous Debian ou Kali x86_64 (jamais sous Windows) :
-sudo apt-get install -y dpkg-dev debhelper lintian
+sudo apt-get install -y build-essential dpkg-dev debhelper lintian
 scripts/construire_deb.sh                 # construit dist/argus-df puis le .deb
 scripts/construire_deb.sh --skip-bundle   # si dist/argus-df existe déjà
 ```
