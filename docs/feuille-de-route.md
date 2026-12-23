@@ -22,7 +22,9 @@ fournit presque tous, d'où son rôle d'environnement de base.
 
 Le module 1 complète ce qu'ARGUS DF sait déjà lire, sans matériel ni question légale nouvelle. Le module 2,
 qui **crée la preuve d'origine**, est arrivé avec les deux premiers garde-fous ci-dessous (mandat et double
-validation) ; les modules 3 et 4 touchent à des secrets et attendent les suivants.
+validation) ; le troisième, l'**habilitation liée à la certification**, a suivi comme garde-fou transverse et
+conditionne déjà l'acquisition. Les modules 3 et 4 touchent à des secrets, brancheront leur domaine
+d'habilitation et attendent les suivants.
 
 ## Garde-fous des modules sensibles (2, 3 et 4)
 
@@ -31,8 +33,10 @@ validation) ; les modules 3 et 4 touchent à des secrets et attendent les suivan
   l'exigent.
 - **Deux personnes.** ✅ *(bâti au module 2)* Un expert L3 demande, un autre approuve, comme pour la clôture
   d'un dossier (`acquisition request` puis `case approve`).
-- **Habilitation liée à la certification.** L'administrateur enregistre l'attestation de la personne avant de
-  lui ouvrir ces commandes. *(transverse aux modules 2 à 4, étape dédiée à venir)*
+- **Habilitation liée à la certification.** ✅ *(bâti, transverse aux modules 2 à 4)* L'administrateur
+  enregistre l'attestation de la personne avant de lui ouvrir ces commandes ; sans habilitation active pour le
+  domaine, l'acte est refusé, quel que soit le niveau. Un domaine est câblé aujourd'hui (« acquisition ») ;
+  les modules 3 et 4 brancheront les leurs. Voir [habilitation.md](habilitation.md).
 - **Preuves du dossier seulement.** Aucune cible distante, aucun service en ligne.
 - **Journal complet.** Outil, version, paramètres, empreintes en entrée et en sortie. Un mot de passe trouvé
   ou une clé n'y figure jamais en clair.

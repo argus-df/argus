@@ -444,3 +444,23 @@ class Acquisition(Base):
     verify_status: Mapped[str | None] = mapped_column(String(16), default=None)  # ok | discordance
     evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence.id"), default=None)
     errors: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON
+
+
+class Habilitation(Base):
+    """Habilitation d'une personne à un domaine d'actes sensibles (acquisition…), liée à sa
+    certification.
+
+    Enregistrée par l'administrateur, datée et révocable comme une affectation (Assignment), mais
+    globale à l'utilisateur et non rattachée à un dossier. Vérifiée dans core/authz : sans
+    habilitation active pour le domaine, l'acte sensible est refusé, quel que soit le niveau.
+    """
+
+    __tablename__ = "habilitations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    domain: Mapped[str] = mapped_column(String(32))  # acquisition | (dechiffrement, mots_de_passe à venir)
+    certificate: Mapped[str] = mapped_column(String(300))  # référence de l'attestation : organisme, n°, date
+    granted_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    granted_at: Mapped[str] = mapped_column(String(32))
+    expires_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    revoked_at: Mapped[str | None] = mapped_column(String(32), default=None)

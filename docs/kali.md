@@ -121,9 +121,14 @@ sudo apt install ewf-tools dc3dd hdparm smartmontools
 - Acquérir un **vrai périphérique** (`/dev/sdb`…) exige les droits **root** ; ARGUS ouvre la source en
   lecture seule et journalise le bloqueur déclaré, sans prétendre le garantir.
 
+Le demandeur **et** l'approbateur doivent être **habilités** pour le domaine « acquisition » (garde-fou
+certification, voir [habilitation.md](habilitation.md)) : l'administrateur l'enregistre une fois par personne.
+
 ```
+argus-df habilitation grant expert1 acquisition --certificat "ISO 27037 / attest. 2026-14"   # administrateur
+argus-df habilitation grant expert2 acquisition --certificat "ISO 27037 / attest. 2026-15"   # administrateur
 argus-df acquisition request CASE-2026-001 /dev/sdb --format ewf --scelle S-1 --bloqueur "Tableau T8u"
-argus-df case approve 1          # par un second expert L3
+argus-df case approve 1          # par un second expert L3, habilité lui aussi
 sudo argus-df acquisition run 1  # root pour lire le périphérique ; l'image devient une preuve du dossier
 ```
 
