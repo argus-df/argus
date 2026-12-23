@@ -27,8 +27,8 @@ pipx install argus-df
 
 Ouvrez un nouveau terminal, puis lancez `argus-df --version`.
 
-Tant qu'ARGUS DF n'est pas publié sur PyPI (voir [distribution.md](distribution.md)), ou pour installer
-une version locale, pipx s'installe depuis le clone, sans dépendre de l'accès à GitHub ensuite :
+Pour installer la version en cours de développement — le dépôt est en avance sur la 0.1.0 publiée sur
+PyPI (voir [distribution.md](distribution.md)) — ou sans passer par PyPI, pipx s'installe depuis le clone :
 
 ```
 sudo apt install pipx git
@@ -37,7 +37,8 @@ pipx install .
 ```
 
 `pipx install .` construit le paquet depuis les sources et le pose dans son propre environnement, avec
-le Python de Kali. C'est le même résultat que `pipx install argus-df`, à partir du dépôt plutôt que de PyPI.
+le Python de Kali : même résultat que `pipx install argus-df`, mais à partir du dépôt (le code le plus
+récent) plutôt que de la version publiée sur PyPI.
 
 pipx place ARGUS DF dans son propre environnement et utilise le Python de Kali (3.13 ou 3.14 selon sa version). Les dépendances
 natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées : aucun compilateur n'est
@@ -71,8 +72,9 @@ Pour l'affichage sous X11, Qt 6 demande en plus `libxcb-cursor0`. Le job « Inte
 réel (X11 Xvfb, Wayland Weston) » de la CI lance désormais les tests de l'interface à la fois sur un
 vrai serveur X virtuel (Xvfb, greffon `xcb`, avec `libxcb-cursor0`) et sous un compositeur Wayland
 sans écran (Weston, greffon `wayland` fourni par la roue PySide6, aucun paquet Qt à ajouter) : ces
-deux chemins sont donc vérifiés à chaque poussée. Si l'interface refuse de démarrer avec « could not
-load the Qt platform plugin "xcb" », installez `libxcb-cursor0`.
+deux chemins sont donc exercés à chaque poussée (ce job dépend de l'étape « images de référence » ;
+celle-ci a été corrigée pour ne plus échouer sur les droits du dossier de sortie). Si l'interface
+refuse de démarrer avec « could not load the Qt platform plugin "xcb" », installez `libxcb-cursor0`.
 
 ### Depuis les sources
 
@@ -116,8 +118,10 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
   `xcb`) et sous un compositeur Wayland sans écran (Weston, greffon `wayland`). Sur un poste Kali 2026.1 avec
   bureau, elle a aussi été ouverte jusqu'à la connexion sous Wayland natif. Aucun essai au clavier par une
   personne n'est consigné.
-- **Nom de la fenêtre.** Sous Wayland, elle s'annonce comme `python3` : le bureau peut afficher un nom et une
-  icône génériques. Ce sera corrigé avec le fichier `.desktop` du futur paquet Debian.
+- **Nom et icône de la fenêtre.** Depuis `setDesktopFileName("argus-df")`, la fenêtre ne s'annonce plus
+  comme `python3` (confirmé sur un poste Kali 2026.1). Restent à faire : une icône d'application (aucune
+  ressource dans le dépôt) et l'installation du fichier `packaging/argus-df.desktop` à l'échelle du système,
+  que le paquet Debian apportera.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
 - **Paquet.** Il n'existe pas encore de paquet `.deb`.
 - **Bibliothèques absentes.** Le relevé `ldd` du job liste de nombreuses bibliothèques absentes.
