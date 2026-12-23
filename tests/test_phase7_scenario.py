@@ -36,7 +36,7 @@ def test_acquisition_sous_mandat_et_double_validation(tmp_path, fat16):
     argus(home, "login", "diop", input=f"{USER_PW}\n")
     out = argus(home, "acquisition", "request", CASE, str(raw), "--format", "ewf", "--scelle", "S-7", "--bloqueur", "Tableau T8u")
     assert "n° 1" in out
-    argus(home, "case", "approve", "1", code=3)  # demandeur ≠ approbateur
+    argus(home, "case", "approve", "1", code=2)  # refus : le demandeur ne peut pas s'auto-approuver (ValidationError)
     argus(home, "logout")
 
     # Le second expert approuve.
