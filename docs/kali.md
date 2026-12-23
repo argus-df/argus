@@ -44,6 +44,18 @@ pipx place ARGUS DF dans son propre environnement et utilise le Python de Kali (
 natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées : aucun compilateur n'est
 nécessaire. Sur une Kali minimale, voir plus bas les bibliothèques de l'interface graphique.
 
+**Icône et menu du bureau.** pipx n'installe ni le fichier `.desktop` ni l'icône : sans eux, GNOME ne
+rattache pas la fenêtre à ARGUS DF. Après une installation depuis le clone, copiez-les depuis ce dossier :
+
+```
+install -Dm644 packaging/argus-df.desktop ~/.local/share/applications/argus-df.desktop
+install -Dm644 packaging/argus-df.svg ~/.local/share/icons/hicolor/scalable/apps/argus-df.svg
+```
+
+`~/.local/bin` doit être dans le `PATH` de la session graphique, sinon GNOME ignore l'entrée : après
+`pipx ensurepath`, fermez puis rouvrez la session. Pour désinstaller, supprimez aussi ces deux fichiers :
+`pipx uninstall` ne les retire pas. Le paquet `.deb` les installe lui-même.
+
 ### Archive autonome (sans Python)
 
 Les archives `argus-df-<version>-linux-x64.tar.gz` sont produites par la CI (voir
@@ -121,10 +133,10 @@ le paquet embarque sa charge utile plutôt que de s'appuyer sur les paquets Pyth
   bureau, elle a aussi été ouverte jusqu'à la connexion sous Wayland natif. Aucun essai au clavier par une
   personne n'est consigné.
 - **Nom et icône de la fenêtre.** Depuis `setDesktopFileName("argus-df")`, la fenêtre ne s'annonce plus
-  comme `python3` (confirmé sur un poste Kali 2026.1). Le paquet `.deb` fournit désormais l'icône
-  (`packaging/argus-df.svg`) et installe le fichier `.desktop`. Reste l'alignement de `StartupWMClass`
-  avec la classe de fenêtre réelle observée sur Kali (`argus-df-gui` / `ARGUS DF`), suivi comme un
-  correctif d'interface.
+  comme `python3` (confirmé sur un poste Kali 2026.1). `StartupWMClass` vaut `argus-df-gui`, la classe
+  réelle sous X11. Avec le `.desktop` et l'icône en place, GNOME Shell rattache la fenêtre à ARGUS DF sous X11
+  et sous Wayland (essai du 23 décembre 2026 sur Kali 2026.1, GNOME Shell isolé et sans écran). Le paquet
+  `.deb` installe ces deux fichiers ; pipx non (voir « Avec pipx »). Les autres bureaux n'ont pas été essayés.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
 - **Paquet.** Un paquet `.deb` est désormais fourni : fichiers sous `packaging/debian/`, construction par
   `scripts/construire_deb.sh`, documentation dans [distribution.md](distribution.md). Il embarque la charge

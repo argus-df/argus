@@ -185,9 +185,10 @@ part (par ex. `reprepro` ou `aptly`), avec une clé détenue hors du dépôt de 
 ### Limites connues du paquet
 
 - x86_64 uniquement ; charge utile autonome volumineuse (≈ 160 Mo), Qt pour l'essentiel.
-- Icône et nom de fenêtre : le paquet fournit désormais une icône `argus-df` et le fichier
-  `.desktop`. L'alignement de `StartupWMClass` avec la classe de fenêtre réelle observée sur
-  Kali (`argus-df-gui` / `ARGUS DF`) relève d'un correctif côté interface, suivi séparément.
+- Icône et nom de fenêtre : le paquet installe l'icône `argus-df` et le fichier `.desktop`, dont
+  `StartupWMClass` vaut `argus-df-gui`, la classe réelle sous X11. Avec ces deux fichiers, GNOME Shell
+  rattache la fenêtre à ARGUS DF (essai du 23 décembre 2026 avec une installation pipx, voir
+  [kali.md](kali.md)) ; le paquet lui-même n'a pas encore été essayé sur un poste avec bureau.
 - Les surcharges `lintian` d'un paquet « vendor » sous /opt
   (`packaging/debian/argus-df.lintian-overrides`) sont une liste de départ, à réajuster après
   la première construction réelle.
