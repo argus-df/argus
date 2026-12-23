@@ -68,10 +68,11 @@ La ligne de commande n'a besoin d'aucun paquet supplémentaire. L'interface grap
   charge pas. C'est le seul défaut que le premier passage sur Kali a révélé.
 
 Pour l'affichage sous X11, Qt 6 demande en plus `libxcb-cursor0`. Le job « Interface sur affichage
-réel (X11, Xvfb) » de la CI lance désormais les tests de l'interface sur un vrai serveur X virtuel
-(Xvfb, greffon `xcb`, avec `libxcb-cursor0`) : ce chemin est donc vérifié à chaque poussée. Si
-l'interface refuse de démarrer avec « could not load the Qt platform plugin "xcb" », installez
-`libxcb-cursor0`.
+réel (X11 Xvfb, Wayland Weston) » de la CI lance désormais les tests de l'interface à la fois sur un
+vrai serveur X virtuel (Xvfb, greffon `xcb`, avec `libxcb-cursor0`) et sous un compositeur Wayland
+sans écran (Weston, greffon `wayland` fourni par la roue PySide6, aucun paquet Qt à ajouter) : ces
+deux chemins sont donc vérifiés à chaque poussée. Si l'interface refuse de démarrer avec « could not
+load the Qt platform plugin "xcb" », installez `libxcb-cursor0`.
 
 ### Depuis les sources
 
@@ -111,10 +112,10 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
   Apple Silicon sous virtualisation), mais aucun essai n'a été fait.
 - **Bureau réel.** La suite de tests et l'analyse d'une image n'ont tourné que dans le conteneur Kali. Sur
   un poste avec bureau, seules l'installation et la connexion ont été essayées.
-- **Interface.** Les tests de l'interface tournent sur un affichage X11 réel en CI (Xvfb, greffon `xcb`).
-  Sur un poste Kali 2026.1 avec bureau, elle a été ouverte jusqu'à la connexion sous Wayland natif. L'essai
-  automatisé sous Wayland (compositeur Weston sans écran) en CI reste à ajouter. Aucun essai au clavier par
-  une personne n'est consigné.
+- **Interface.** Les tests de l'interface tournent en CI à la fois sur un affichage X11 réel (Xvfb, greffon
+  `xcb`) et sous un compositeur Wayland sans écran (Weston, greffon `wayland`). Sur un poste Kali 2026.1 avec
+  bureau, elle a aussi été ouverte jusqu'à la connexion sous Wayland natif. Aucun essai au clavier par une
+  personne n'est consigné.
 - **Nom de la fenêtre.** Sous Wayland, elle s'annonce comme `python3` : le bureau peut afficher un nom et une
   icône génériques. Ce sera corrigé avec le fichier `.desktop` du futur paquet Debian.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
