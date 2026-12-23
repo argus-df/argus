@@ -1,0 +1,203 @@
+"""Pilotage des outils de référence d'acquisition — lecture seule sur la source.
+
+ARGUS ne réécrit pas l'imagerie : il pilote les outils éprouvés.
+  - `ewfacquire` (paquet ewf-tools) produit un conteneur E01, avec les empreintes
+    MD5/SHA-1 de la source inscrites dedans ;
+  - `dc3dd` produit une image RAW (copie identique octet pour octet) ;
+  - `hdparm` et `smartctl` relèvent l'état d'un périphérique bloc.
+
+ARGUS **ne peut pas garantir** un bloqueur d'écriture matériel : il ouvre la source en
+lecture seule et laisse l'opérateur déclarer le bloqueur, qui est journalisé. Les
+commandes sont lancées sans interpréteur shell (liste d'arguments), la source n'étant
+jamais passée à un shell.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import stat
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+CHUNK = 4 * 1024 * 1024
+
+
+class AcquireError(RuntimeError):
+    """Un outil d'acquisition est absent ou a échoué."""
+
+
+def tool_available(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def require_tool(name: str) -> None:
+    if not tool_available(name):
+        raise AcquireError(f"Outil requis introuvable : {name}. Installez-le (paquet Debian/Kali).")
+
+
+def tool_version(name: str) -> str:
+    """Première ligne de la bannière de version, en meilleur effort."""
+    for flag in ("-V", "--version"):
+        try:
+            run = subprocess.run([name, flag], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        text = (run.stdout or run.stderr or "").strip()
+        if text:
+            return text.splitlines()[0].strip()
+    return "inconnue"
+
+
+def classify_source(path: Path) -> str:
+    """« bloc » pour un périphérique bloc, « fichier » sinon."""
+    try:
+        return "bloc" if stat.S_ISBLK(path.stat().st_mode) else "fichier"
+    except OSError:
+        return "fichier"
+
+
+@dataclass(frozen=True)
+class SourceDigests:
+    size: int
+    md5: str
+    sha1: str
+    sha256: str
+    sha512: str
+
+
+def source_digests(path: Path) -> SourceDigests:
+    """Empreintes de la source, calculées en lecture seule et en un seul passage.
+
+    Sert à vérifier l'image produite : pour un RAW, le SHA-256 doit être identique ;
+    pour un E01, les MD5/SHA-1 doivent égaler ceux inscrits par ewfacquire.
+    """
+    md5, sha1, sha256, sha512, size = (
+        hashlib.md5(), hashlib.sha1(), hashlib.sha256(), hashlib.sha512(), 0,
+    )
+    with open(path, "rb") as f:
+        while chunk := f.read(CHUNK):
+            for h in (md5, sha1, sha256, sha512):
+                h.update(chunk)
+            size += len(chunk)
+    return SourceDigests(size, md5.hexdigest(), sha1.hexdigest(), sha256.hexdigest(), sha512.hexdigest())
+
+
+@dataclass(frozen=True)
+class DeviceState:
+    model: str | None = None
+    serial: str | None = None
+    size: int | None = None
+    smart: dict | None = None  # {"sante": "...", "hdparm": "...", "smartctl": "..."}
+
+
+def device_state(path: Path) -> DeviceState:
+    """État d'un périphérique bloc via hdparm et smartctl, en meilleur effort.
+
+    N'est jamais fatal : une sortie illisible ou un outil absent laisse les champs
+    à None. Ne s'applique pas à une source fichier.
+    """
+    if classify_source(path) != "bloc":
+        return DeviceState()
+    model = serial = sante = hdparm_txt = smartctl_txt = None
+    size = None
+    if tool_available("hdparm"):
+        run = subprocess.run(["hdparm", "-I", str(path)], capture_output=True, text=True, timeout=60)
+        hdparm_txt = run.stdout
+        for line in run.stdout.splitlines():
+            low = line.strip().lower()
+            if model is None and low.startswith("model number:"):
+                model = line.split(":", 1)[1].strip()
+            elif serial is None and low.startswith("serial number:"):
+                serial = line.split(":", 1)[1].strip()
+    if tool_available("smartctl"):
+        run = subprocess.run(["smartctl", "-i", "-H", str(path)], capture_output=True, text=True, timeout=60)
+        smartctl_txt = run.stdout
+        for line in run.stdout.splitlines():
+            low = line.strip().lower()
+            if model is None and low.startswith("device model:"):
+                model = line.split(":", 1)[1].strip()
+            elif serial is None and low.startswith("serial number:"):
+                serial = line.split(":", 1)[1].strip()
+            elif "overall-health" in low:
+                sante = line.split(":", 1)[1].strip() if ":" in line else line.strip()
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell() or None
+    except OSError:
+        size = None
+    smart = None
+    if sante or hdparm_txt or smartctl_txt:
+        smart = {"sante": sante, "hdparm": hdparm_txt, "smartctl": smartctl_txt}
+    return DeviceState(model=model, serial=serial, size=size, smart=smart)
+
+
+@dataclass(frozen=True)
+class AcquireResult:
+    out_path: Path
+    segments: list[Path]
+    tool: str
+    tool_version: str
+    log: str
+
+
+def acquire_ewf(
+    source: Path,
+    target_base: Path,
+    *,
+    case_number: str,
+    description: str,
+    label: str,
+    examiner: str,
+    note: str = "",
+    media_flags: str = "physical",
+    compression: str = "best",
+) -> AcquireResult:
+    """Acquiert `source` en conteneur E01 avec ewfacquire (mêmes options que le corpus).
+
+    `-u` : sans interaction ; `-d sha1` : inscrit aussi le SHA-1 ; `-u` relit pour
+    vérifier. `target_base` est le chemin sans suffixe ; ewfacquire ajoute « .E01 ».
+    """
+    require_tool("ewfacquire")
+    import pyewf  # local : dépendance lourde, utilisée seulement ici
+
+    cmd = [
+        "ewfacquire", "-u", "-q",
+        "-t", str(target_base),
+        "-c", compression,
+        "-f", "encase6",
+        "-d", "sha1",
+        "-m", "fixed",
+        "-M", media_flags,
+        "-C", case_number,
+        "-D", description or label,
+        "-E", label,
+        "-e", examiner or "ARGUS",
+        "-N", note or "Acquisition ARGUS DF",
+        str(source),
+    ]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    if run.returncode != 0:
+        raise AcquireError(f"ewfacquire a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
+    first = Path(f"{target_base}.E01")
+    if not first.is_file():
+        raise AcquireError(f"ewfacquire n'a pas produit {first.name}.")
+    segments = [Path(p) for p in pyewf.glob(str(first))]
+    return AcquireResult(first, segments, "ewfacquire", tool_version("ewfacquire"), (run.stdout or run.stderr))
+
+
+def acquire_raw(source: Path, target: Path) -> AcquireResult:
+    """Acquiert `source` en image RAW avec dc3dd (copie identique, empreintes au vol)."""
+    require_tool("dc3dd")
+    cmd = ["dc3dd", f"if={source}", f"of={target}", "hash=md5", "hash=sha1", "hash=sha256"]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    if run.returncode != 0:
+        raise AcquireError(f"dc3dd a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
+    if not target.is_file():
+        raise AcquireError(f"dc3dd n'a pas produit {target.name}.")
+    # dc3dd écrit sa bannière (version comprise) et son journal sur la sortie d'erreur.
+    banner = (run.stderr or run.stdout).strip()
+    version = next((ln.strip() for ln in banner.splitlines() if ln.lower().startswith("dc3dd")), tool_version("dc3dd"))
+    return AcquireResult(target, [target], "dc3dd", version, banner)

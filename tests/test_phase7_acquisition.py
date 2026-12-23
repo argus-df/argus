@@ -1,0 +1,155 @@
+"""Phase 7 : acquisition d'un support en image forensique.
+
+Les garde-fous (mandat, double validation, niveau L3, demande approuvée, dossier
+clôturé) et les empreintes de source se vérifient **partout**, sans outil ni root,
+sur l'image FAT16 prise comme source-fichier. L'acquisition réelle (production du
+conteneur puis revérification) exige `ewfacquire`/`dc3dd` (Linux) : ces tests sont
+ignorés là où les outils manquent, et joués en intégration continue.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+
+import pytest
+
+from argus.core import audit
+from argus.core.errors import NotFound, PermissionDenied, ValidationError
+from argus.core.hashing import hash_files
+from argus.core.models import Evidence
+from argus.forensics import acquire
+from argus.services import acquisition, cases
+from conftest import CASE
+from pathlib import Path
+
+HAS_EWFACQUIRE = shutil.which("ewfacquire") is not None
+HAS_DC3DD = shutil.which("dc3dd") is not None
+needs_ewfacquire = pytest.mark.skipif(not HAS_EWFACQUIRE, reason="ewfacquire absent (paquet ewf-tools, Linux)")
+needs_dc3dd = pytest.mark.skipif(not HAS_DC3DD, reason="dc3dd absent (Linux)")
+
+
+def _approved(ws, source, fmt="ewf", *, number=CASE, scelle="S-700"):
+    """Une demande d'acquisition approuvée par un second expert."""
+    ap = acquisition.request(
+        ws.db, ws.actor("expert"), number, str(source), fmt, scelle, write_blocker="Tableau T8u"
+    )
+    cases.approve(ws.db, ws.actor("expert2"), ap.id)
+    return ap
+
+
+# --- Encapsulation des outils (sans ewfacquire/dc3dd) ------------------------------
+
+
+def test_source_digests_et_etat_sur_fichier(fat16):
+    raw, _ = fat16
+    d = acquire.source_digests(raw)
+    assert d.size == raw.stat().st_size
+    assert len(d.md5) == 32 and len(d.sha1) == 40 and len(d.sha256) == 64 and len(d.sha512) == 128
+    assert acquire.classify_source(raw) == "fichier"
+    # Une source-fichier n'a pas d'état de support : relevé vide, jamais fatal.
+    etat = acquire.device_state(raw)
+    assert etat.model is None and etat.serial is None and etat.smart is None
+
+
+# --- Garde-fous (sans outil) -------------------------------------------------------
+
+
+def test_request_exige_le_mandat(workspace, fat16):
+    admin = workspace.actor("admin")
+    cases.create_case(workspace.db, admin, "CASE-2026-404", "Sans mandat", "DSC", "")
+    for u in ("expert", "expert2"):
+        cases.assign(workspace.db, admin, "CASE-2026-404", u)
+    with pytest.raises(ValidationError, match="référence légale"):
+        acquisition.request(workspace.db, workspace.actor("expert"), "CASE-2026-404", str(fat16[0]), "ewf", "S-1")
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome) == ("acquisition.request", "echec")
+
+
+def test_request_refuse_sous_l3(workspace, fat16):
+    with pytest.raises(PermissionDenied):
+        acquisition.request(workspace.db, workspace.actor("tech"), CASE, str(fat16[0]), "ewf", "S-1")
+
+
+def test_request_refuse_format_inconnu(workspace, fat16):
+    with pytest.raises(ValidationError, match="Format inconnu"):
+        acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "iso", "S-1")
+
+
+def test_approbateur_doit_differer(workspace, fat16):
+    ap = acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "ewf", "S-1")
+    with pytest.raises(ValidationError, match="autre personne"):
+        cases.approve(workspace.db, workspace.actor("expert"), ap.id)
+
+
+def test_run_exige_une_demande_approuvee(workspace, fat16, tmp_path):
+    ap = acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "ewf", "S-1")
+    with pytest.raises(ValidationError, match="approuvée"):
+        acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+
+
+def test_request_refuse_dossier_cloture(workspace, fat16):
+    closing = cases.request_close(workspace.db, workspace.actor("expert"), CASE)
+    cases.approve(workspace.db, workspace.actor("expert2"), closing.id)
+    with pytest.raises(PermissionDenied, match="clôturé"):
+        acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "ewf", "S-1")
+
+
+def test_view_refuse_non_affecte(workspace):
+    with pytest.raises(PermissionDenied):
+        acquisition.list_acquisitions(workspace.db, workspace.actor("outsider"), CASE)
+
+
+# --- Acquisition réelle (ewfacquire / dc3dd) ---------------------------------------
+
+
+@needs_ewfacquire
+def test_acquisition_e01(workspace, fat16, tmp_path):
+    raw, _ = fat16
+    ap = _approved(workspace, raw, "ewf")
+    acq = acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+
+    assert acq.status == "terminee" and acq.verify_status == "ok"
+    assert acq.source_kind == "fichier" and acq.device_model is None  # source-fichier
+    # Les empreintes de la source inscrites par ewfacquire concordent avec un calcul indépendant.
+    src = acquire.source_digests(raw)
+    assert acq.acquired_md5 == src.md5 and acq.acquired_sha1 == src.sha1
+    # La preuve est inscrite, au format E01, et son empreinte correspond au conteneur sur disque.
+    ev = workspace.db.get(Evidence, acq.evidence_id)
+    assert ev is not None and ev.label == "E-01" and ev.format == "ewf" and ev.seal_number == "S-700"
+    segments = [Path(s) for s in json.loads(ev.segments)]
+    assert ev.sha256 == acq.sha256 == hash_files(segments).sha256
+    # Journal complet : outil, empreintes entrée et sortie, bloqueur déclaré.
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome, last.evidence_label) == ("acquisition.run", "ok", "E-01")
+    p = json.loads(last.params)
+    assert p["tool"] == "ewfacquire" and p["source_sha256"] == src.sha256 and p["write_blocker"] == "Tableau T8u"
+
+
+@needs_dc3dd
+def test_acquisition_raw(workspace, fat16, tmp_path):
+    raw, _ = fat16
+    ap = _approved(workspace, raw, "raw")
+    acq = acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+
+    assert acq.status == "terminee" and acq.verify_status == "ok"
+    # Image brute : identique à la source, octet pour octet (même SHA-256).
+    assert acq.sha256 == acquire.source_digests(raw).sha256
+    ev = workspace.db.get(Evidence, acq.evidence_id)
+    assert ev is not None and ev.format == "raw" and ev.sha256 == acq.sha256
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome) == ("acquisition.run", "ok")
+    assert json.loads(last.params)["tool"] == "dc3dd"
+
+
+@needs_ewfacquire
+def test_acquisition_visible_et_non_rejouable(workspace, fat16, tmp_path):
+    raw, _ = fat16
+    ap = _approved(workspace, raw, "ewf")
+    acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+    # Une demande déjà exécutée ne se rejoue pas.
+    with pytest.raises(ValidationError, match="déjà"):
+        acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+    # Elle est listée pour le dossier.
+    rows = acquisition.list_acquisitions(workspace.db, workspace.actor("expert2"), CASE)
+    assert [a.id for a in rows] == [ap.id] and rows[0].fmt == "ewf"

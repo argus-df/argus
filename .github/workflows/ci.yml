@@ -91,6 +91,29 @@ jobs:
       - run: uv sync
       - run: uv run pytest -v -rs
 
+  acquisition:
+    # Module 2 : acquisition d'un support en image forensique. ewfacquire (E01) et dc3dd (RAW) ne sont
+    # pas dans l'image Ubuntu par défaut ; ce job les installe et joue les tests de la phase 7, qui
+    # s'ignorent faute d'outils dans le job « Tests ». La source est l'image FAT16 bâtie à la volée
+    # (donc pas besoin des images de référence) ; hdparm/smartmontools sont là pour l'état du support.
+    # Aucun secret, aucun réseau, aucun curl | sh ; acquisition d'une source-fichier, sans root.
+    name: Acquisition d'un support (ewfacquire, dc3dd)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - name: Outils d'acquisition (E01, RAW, état du support)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ewf-tools dc3dd hdparm smartmontools
+      - run: uv sync
+      - name: Tests d'acquisition (phase 7, ewfacquire et dc3dd réellement exercés)
+        run: uv run pytest tests/test_phase7_acquisition.py tests/test_phase7_scenario.py -v -rs
+
   interface-ecran:
     # Point 8 de la relecture : l'interface n'était essayée qu'avec QT_QPA_PLATFORM=offscreen. Ici elle
     # tourne sur de vrais chemins d'affichage : un serveur X11 (Xvfb, greffon « xcb », qui demande

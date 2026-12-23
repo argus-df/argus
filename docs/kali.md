@@ -95,6 +95,29 @@ réseau), qui installe `/usr/sbin/argus`.
 ARGUS DF n'installe aucune commande `argus`, ni par pip ni dans un futur paquet Debian ou Kali : il
 cohabite donc avec `argus-server`.
 
+## Acquérir un support (module 2)
+
+L'acquisition d'une image forensique (voir [phase7.md](phase7.md)) pilote des outils externes qui ne
+sont pas des dépendances Python d'ARGUS : installez-les sur Kali.
+
+```
+sudo apt install ewf-tools dc3dd hdparm smartmontools
+```
+
+- `ewf-tools` fournit `ewfacquire` (conteneur E01) ; `dc3dd` produit une image RAW ; `hdparm` et
+  `smartmontools` relèvent l'état d'un disque (modèle, numéro de série, santé SMART).
+- Acquérir un **vrai périphérique** (`/dev/sdb`…) exige les droits **root** ; ARGUS ouvre la source en
+  lecture seule et journalise le bloqueur déclaré, sans prétendre le garantir.
+
+```
+argus-df acquisition request CASE-2026-001 /dev/sdb --format ewf --scelle S-1 --bloqueur "Tableau T8u"
+argus-df case approve 1          # par un second expert L3
+sudo argus-df acquisition run 1  # root pour lire le périphérique ; l'image devient une preuve du dossier
+```
+
+Le job `acquisition` de la CI installe ces outils et exerce l'acquisition (E01 et RAW) sur une
+source-fichier, sans root.
+
 ## Ce que Kali 2026.4 propose déjà (relevé du 17 décembre 2026)
 
 Ce relevé a servi à décider de l'empaquetage `.deb`. Conclusion (voir [distribution.md](distribution.md)) :
