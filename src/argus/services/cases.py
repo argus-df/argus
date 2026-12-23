@@ -148,16 +148,33 @@ def request_close(db: Session, actor: Actor | None, number: str) -> Approval:
     return approval
 
 
-def approve(db: Session, actor: Actor | None, approval_id: int) -> Case:
+# Action d'autorisation de la seconde validation, selon le type de demande.
+APPROVE_ACTION = {"case.close": "case.close.approve", "acquisition": "acquisition.approve"}
+
+
+def approve(db: Session, actor: Actor | None, approval_id: int) -> Approval:
+    """Seconde validation d'une demande en attente (clôture, acquisition…).
+
+    L'effet dépend du type : « case.close » clôture le dossier ; les autres se
+    contentent de passer la demande à « approuvee » — leur effet est produit par
+    l'étape dédiée (p. ex. « acquisition run »). Dans tous les cas, l'approbateur
+    doit être une autre personne que le demandeur.
+    """
     approval = db.get(Approval, approval_id)
     case = db.get(Case, approval.case_id) if approval else None
-    with operation(db, actor, "case.close.approve", case=case, params={"approval_id": approval_id}) as op:
+    action = APPROVE_ACTION.get(approval.action, "case.close.approve") if approval else "case.close.approve"
+    with operation(db, actor, action, case=case, params={"approval_id": approval_id}) as op:
+        if approval is None:
+            raise NotFound(f"Demande inconnue : n° {approval_id}")
         if approval.status != "en_attente":
             raise ValidationError(f"La demande n° {approval_id} n'est plus en attente.")
         if approval.requested_by == actor.user_id:
             raise ValidationError("La seconde validation doit venir d'une autre personne que le demandeur.")
         now = clock.now_iso()
         approval.status, approval.decided_by, approval.decided_at = "approuvee", actor.user_id, now
-        case.status, case.closed_at = "cloture", now
-        op.detail = f"Dossier clôturé sur demande n° {approval_id}"
-    return case
+        if approval.action == "case.close":
+            case.status, case.closed_at = "cloture", now
+            op.detail = f"Dossier clôturé sur demande n° {approval_id}"
+        else:
+            op.detail = f"Demande n° {approval_id} ({approval.action}) approuvée"
+    return approval

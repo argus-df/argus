@@ -1,0 +1,194 @@
+"""Phase 7 : acquisition d'un support en image forensique.
+
+Premier module qui **crée la preuve d'origine**. Il arrive avec ses garde-fous :
+
+- **Mandat obligatoire** : refus si le dossier n'a pas de référence légale.
+- **Double validation** : une demande (L3), approuvée par un **autre** L3 (via le
+  modèle `Approval`, comme la clôture — l'approbation passe par `cases.approve` et la
+  commande `case approve`). L'exécution n'a lieu que sur une demande approuvée.
+- **Journal complet** : outil, version, source, empreintes entrée et sortie, bloqueur
+  déclaré.
+
+ARGUS **ne garantit pas** le blocage d'écriture matériel : la source est ouverte en
+lecture seule et le bloqueur déclaré par l'opérateur est journalisé. L'image produite
+est revérifiée (RAW : identique octet pour octet ; E01 : empreintes inscrites par
+ewfacquire = empreintes de la source) puis **inscrite comme preuve** du dossier.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from argus import __version__
+from argus.core import clock
+from argus.core.authz import Actor
+from argus.core.errors import NotFound, ValidationError
+from argus.core.hashing import hash_files
+from argus.core.models import Acquisition, Approval, Case, Evidence
+from argus.core.operations import operation
+from argus.forensics import acquire
+from argus.forensics.image import ewf_stored_hashes
+from argus.services.cases import find_case
+
+VALID_FORMATS = {"ewf", "raw"}
+
+
+def _next_label(db: Session, case_id: int) -> str:
+    count = len(list(db.scalars(select(Evidence.id).where(Evidence.case_id == case_id))))
+    return f"E-{count + 1:02d}"
+
+
+def request(
+    db: Session,
+    actor: Actor | None,
+    number: str,
+    source: str | Path,
+    fmt: str,
+    seal_number: str,
+    *,
+    description: str = "",
+    seized_by: str = "",
+    seized_at: str = "",
+    write_blocker: str = "",
+) -> Approval:
+    """Demande une acquisition (L3). Refusée sans mandat ; une seconde personne approuve."""
+    case = find_case(db, number)
+    source = str(Path(source).expanduser())
+    params = {
+        "source": source, "format": fmt, "seal_number": seal_number, "description": description,
+        "seized_by": seized_by, "seized_at": seized_at, "write_blocker": write_blocker,
+    }
+    with operation(db, actor, "acquisition.request", case=case, case_number=number, params=dict(params)) as op:
+        # Le contrôle d'accès a déjà garanti un dossier existant, affecté, et un acteur L3.
+        if not (case.legal_reference or "").strip():
+            raise ValidationError(
+                "Acquisition refusée : le dossier n'a pas de référence légale (mandat). "
+                "Renseignez-la à la création du dossier (« case create --reference »)."
+            )
+        if fmt not in VALID_FORMATS:
+            raise ValidationError(f"Format inconnu : {fmt}. Attendu : « ewf » ou « raw ».")
+        if not seal_number.strip():
+            raise ValidationError("Le numéro de scellé est obligatoire.")
+        approval = Approval(
+            case_id=case.id,
+            action="acquisition",
+            requested_by=actor.user_id,
+            requested_at=clock.now_iso(),
+            params=json.dumps(params, ensure_ascii=False),
+        )
+        db.add(approval)
+        db.flush()
+        op.detail = f"Demande d'acquisition n° {approval.id} ({fmt}) : seconde validation requise"
+    return approval
+
+
+def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path) -> Acquisition:
+    """Exécute une acquisition approuvée : produit l'image, la vérifie, l'inscrit comme preuve."""
+    approval = db.get(Approval, approval_id)
+    case = db.get(Case, approval.case_id) if approval else None
+    with operation(db, actor, "acquisition.run", case=case, params={"approval_id": approval_id}) as op:
+        if approval is None or approval.action != "acquisition":
+            raise NotFound(f"Demande d'acquisition inconnue : n° {approval_id}")
+        if approval.status != "approuvee":
+            raise ValidationError(
+                f"La demande n° {approval_id} n'est pas approuvée : une seconde personne doit l'approuver "
+                "(« case approve »)."
+            )
+        if not (case.legal_reference or "").strip():
+            raise ValidationError("Acquisition refusée : le dossier n'a pas de référence légale (mandat).")
+        done = db.scalar(
+            select(Acquisition).where(Acquisition.approval_id == approval.id, Acquisition.status == "terminee")
+        )
+        if done:
+            raise ValidationError(f"La demande n° {approval_id} a déjà été exécutée (acquisition n° {done.id}).")
+
+        p = json.loads(approval.params or "{}")
+        source = Path(p["source"])
+        fmt = p["format"]
+        seal = p.get("seal_number", "")
+        if not source.exists():
+            raise NotFound(f"Source introuvable : {source}")
+        dest = Path(dest_dir)
+        dest.mkdir(parents=True, exist_ok=True)
+
+        kind = acquire.classify_source(source)
+        dev = acquire.device_state(source)
+        src = acquire.source_digests(source)
+        label = _next_label(db, case.id)
+
+        acq = Acquisition(
+            case_id=case.id, approval_id=approval.id, actor_id=actor.user_id, started_at=clock.now_iso(),
+            status="en_cours", source=str(source), source_kind=kind, fmt=fmt,
+            write_blocker=p.get("write_blocker", ""), device_model=dev.model, device_serial=dev.serial,
+            device_size=dev.size, smart=json.dumps(dev.smart, ensure_ascii=False) if dev.smart else None,
+            argus_version=__version__, source_size=src.size, errors="[]",
+        )
+        db.add(acq)
+        db.flush()
+
+        if fmt == "ewf":
+            res = acquire.acquire_ewf(
+                source, dest / f"acq-{approval.id}", case_number=case.number,
+                description=p.get("description", "") or seal, label=label, examiner=actor.username,
+                note=f"ARGUS DF {__version__}",
+            )
+            stored = ewf_stored_hashes(res.out_path)
+            acq.acquired_md5 = (stored.get("md5") or "").lower() or None
+            acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
+            verify_ok = acq.acquired_md5 == src.md5 and acq.acquired_sha1 == src.sha1
+        else:  # raw
+            res = acquire.acquire_raw(source, dest / f"acq-{approval.id}.raw")
+            acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1
+
+        digests = hash_files(res.segments)
+        acq.out_path = str(res.out_path)
+        acq.out_segments = json.dumps([str(s) for s in res.segments], ensure_ascii=False)
+        acq.sha256, acq.sha512 = digests.sha256, digests.sha512
+        acq.tool, acq.tool_version = res.tool, res.tool_version
+        if fmt == "raw":
+            verify_ok = digests.sha256 == src.sha256  # RAW = source octet pour octet
+        acq.verify_status = "ok" if verify_ok else "discordance"
+
+        evidence = Evidence(
+            case_id=case.id, label=label, seal_number=seal, description=p.get("description", ""),
+            seized_by=p.get("seized_by", ""), seized_at=p.get("seized_at", ""), path=str(res.out_path),
+            format=fmt, segments=acq.out_segments, size=digests.size, sha256=digests.sha256,
+            sha512=digests.sha512, ewf_md5=acq.acquired_md5 if fmt == "ewf" else None,
+            ewf_sha1=acq.acquired_sha1 if fmt == "ewf" else None, added_by=actor.user_id,
+            added_at=clock.now_iso(), last_verified_at=clock.now_iso(),
+        )
+        db.add(evidence)
+        db.flush()
+        acq.evidence_id = evidence.id
+        acq.status, acq.finished_at = "terminee", clock.now_iso()
+
+        op.evidence_label = evidence.label
+        op.params.update(
+            source=str(source), source_kind=kind, format=fmt, source_sha256=src.sha256,
+            image_sha256=digests.sha256, verify=acq.verify_status, tool=res.tool,
+            tool_version=res.tool_version, write_blocker=acq.write_blocker,
+        )
+        verdict = "concordante" if verify_ok else "DISCORDANCE source/image"
+        op.detail = f"Acquisition {fmt} de {source} → preuve {evidence.label} ; vérification : {verdict}"
+        if not verify_ok:
+            op.outcome = "discordance"
+    return acq
+
+
+def list_acquisitions(db: Session, actor: Actor | None, number: str) -> list[Acquisition]:
+    """Liste les acquisitions d'un dossier (L3)."""
+    case = find_case(db, number)
+    with operation(db, actor, "acquisition.view", case=case, case_number=number):
+        return list(db.scalars(select(Acquisition).where(Acquisition.case_id == case.id).order_by(Acquisition.id)))
+
+
+def evidence_label(db: Session, acq: Acquisition) -> str | None:
+    """Référence de la preuve inscrite par cette acquisition (ex. « E-01 »), si elle existe."""
+    if acq.evidence_id is None:
+        return None
+    ev = db.get(Evidence, acq.evidence_id)
+    return ev.label if ev is not None else None

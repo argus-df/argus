@@ -98,6 +98,8 @@ class Approval(Base):
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
     decided_at: Mapped[str | None] = mapped_column(String(32), default=None)
     status: Mapped[str] = mapped_column(String(16), default="en_attente")  # en_attente | approuvee
+    # Paramètres de la demande (JSON) : porte la cible d'une acquisition (source, format, scellé…).
+    params: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
 
 
 class AuditEntry(Base):
@@ -399,3 +401,46 @@ class ArtifactRecord(Base):
     ts_kind: Mapped[str | None] = mapped_column(String(24), default=None)  # premiere_connexion | derniere_execution | visite | fin_telechargement
     confidence: Mapped[str | None] = mapped_column(String(8), default=None)  # elevee | moyenne | faible
     detail: Mapped[str] = mapped_column(Text, default="{}")  # JSON : champs bruts, hive d'origine
+
+
+# --- Phase 7 : acquisition d'un disque physique ----------------------------------------
+
+
+class Acquisition(Base):
+    """Acquisition d'un support en image forensique (E01 via ewfacquire, RAW via dc3dd).
+
+    Premier module qui crée la preuve d'origine : sous mandat (référence légale du
+    dossier) et double validation (une demande, une approbation d'un autre L3, portées
+    par un enregistrement Approval). La source est lue seule ; l'image produite est
+    revérifiée puis inscrite comme preuve du dossier (evidence_id).
+    """
+
+    __tablename__ = "acquisitions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    approval_id: Mapped[int] = mapped_column(ForeignKey("approvals.id"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[str] = mapped_column(String(32))
+    finished_at: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="en_cours")  # en_cours | terminee | echec
+    source: Mapped[str] = mapped_column(Text)
+    source_kind: Mapped[str] = mapped_column(String(8))  # bloc | fichier
+    fmt: Mapped[str] = mapped_column(String(8))  # ewf | raw
+    write_blocker: Mapped[str] = mapped_column(Text, default="")  # bloqueur déclaré par l'opérateur
+    device_model: Mapped[str | None] = mapped_column(String(200), default=None)
+    device_serial: Mapped[str | None] = mapped_column(String(200), default=None)
+    device_size: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    smart: Mapped[str | None] = mapped_column(Text, default=None)  # JSON : relevé SMART brut
+    tool: Mapped[str] = mapped_column(String(32), default="")  # ewfacquire | dc3dd
+    tool_version: Mapped[str] = mapped_column(String(64), default="")
+    argus_version: Mapped[str] = mapped_column(String(32))
+    source_size: Mapped[int] = mapped_column(BigInteger, default=0)
+    out_path: Mapped[str | None] = mapped_column(Text, default=None)
+    out_segments: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON des fichiers produits
+    sha256: Mapped[str | None] = mapped_column(String(64), default=None)  # conteneur produit
+    sha512: Mapped[str | None] = mapped_column(String(128), default=None)
+    acquired_md5: Mapped[str | None] = mapped_column(String(32), default=None)  # empreinte source inscrite
+    acquired_sha1: Mapped[str | None] = mapped_column(String(40), default=None)
+    verify_status: Mapped[str | None] = mapped_column(String(16), default=None)  # ok | discordance
+    evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence.id"), default=None)
+    errors: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON

@@ -77,6 +77,12 @@ CASE_ACTIONS: dict[str, int] = {
     "report.list": Level.TECHNICIEN,
     "case.close.request": Level.EXPERT,
     "case.close.approve": Level.EXPERT,
+    # Phase 7 : acquisition d'un support (crée la preuve d'origine). Mandat obligatoire et double
+    # validation (L3 Expert forensic) ; l'administrateur n'y touche pas (ce sont des preuves).
+    "acquisition.request": Level.EXPERT,
+    "acquisition.approve": Level.EXPERT,
+    "acquisition.run": Level.EXPERT,
+    "acquisition.view": Level.EXPERT,
 }
 
 # Ce que l'administrateur peut faire sur un dossier sans y être affecté :
@@ -87,6 +93,7 @@ ADMIN_CASE_ACTIONS = {"case.show", "audit.case", "case.close.approve"}
 WRITE_ACTIONS = {
     "evidence.add", "evidence.analyze", "evidence.recover", "artefacts.extract", "timeline.build",
     "case.assign", "case.close.request", "case.close.approve",
+    "acquisition.request", "acquisition.approve", "acquisition.run",
 }  # fmt: skip
 
 # Actions hors dossier : niveau minimal.

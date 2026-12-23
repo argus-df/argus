@@ -29,6 +29,7 @@ from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
 from argus.forensics import timeline as tl
 from argus.formation import promotion as promotion_mod
 from argus.services import accounts, analysis, audit_service, cases, evidence, setup
+from argus.services import acquisition as acquisition_service
 from argus.services import exam as exam_service
 from argus.services import exercise as exercise_service
 from argus.services import artefacts as artefacts_service
@@ -40,6 +41,7 @@ app = typer.Typer(help="ARGUS DF (Digital Forensics) - plateforme d'investigatio
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
 case_app = typer.Typer(help="Dossiers d'enquête.", no_args_is_help=True)
 evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
+acquisition_app = typer.Typer(help="Acquisition d'un support en image forensique (mandat + double validation).", no_args_is_help=True)
 audit_app = typer.Typer(help="Journal d'audit.", no_args_is_help=True)
 report_app = typer.Typer(help="Rapports d'expertise signés.", no_args_is_help=True)
 timeline_app = typer.Typer(help="Chronologie du dossier (horodatages des systèmes de fichiers).", no_args_is_help=True)
@@ -47,6 +49,7 @@ artefacts_app = typer.Typer(help="Artefacts Windows : registre et navigateurs.",
 app.add_typer(user_app, name="user")
 app.add_typer(case_app, name="case")
 app.add_typer(evidence_app, name="evidence")
+app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(audit_app, name="audit")
 app.add_typer(timeline_app, name="timeline")
 app.add_typer(artefacts_app, name="artefacts")
@@ -363,10 +366,14 @@ def case_close(number: str) -> None:
 @case_app.command("approve")
 @handle_errors
 def case_approve(approval_id: int) -> None:
-    """Approuve une demande en attente (seconde validation)."""
+    """Approuve une demande en attente (seconde validation : clôture, acquisition…)."""
     with open_db() as db:
-        case = cases.approve(db, current_actor(db), approval_id)
-    console.print(f"Dossier {case.number} clôturé.")
+        approval = cases.approve(db, current_actor(db), approval_id)
+    console.print(f"Demande n° {approval.id} approuvée.")
+    if approval.action == "case.close":
+        console.print("Le dossier est clôturé.")
+    elif approval.action == "acquisition":
+        console.print(f"L'acquisition peut maintenant être lancée : argus-df acquisition run {approval.id}")
 
 
 # --- Preuves -----------------------------------------------------------------
@@ -834,6 +841,121 @@ def artefacts_export(
     with open_db() as db:
         dest = artefacts_service.export(db, current_actor(db), number, label, vers)
     console.print(f"Artefacts exportés : {dest}")
+
+
+# --- Acquisition d'un support (phase 7) --------------------------------------
+
+
+@acquisition_app.command("request")
+@handle_errors
+def acquisition_request(
+    number: str,
+    source: str,
+    format_: Annotated[str, typer.Option("--format", help="ewf (conteneur E01) ou raw (image brute).")] = "ewf",
+    scelle: Annotated[str, typer.Option(help="Numéro de scellé de la future preuve.")] = "",
+    description: Annotated[str, typer.Option(help="Description du support.")] = "",
+    saisi_par: Annotated[str, typer.Option("--saisi-par", help="Auteur de la saisie.")] = "",
+    saisi_le: Annotated[str, typer.Option("--saisi-le", help="Date de la saisie, AAAA-MM-JJ.")] = "",
+    bloqueur: Annotated[str, typer.Option(help="Bloqueur d'écriture employé (ou « aucun »).")] = "",
+) -> None:
+    """Demande l'acquisition d'un support (L3, mandat requis) ; une autre personne doit approuver."""
+    if saisi_le:
+        parse_day(saisi_le)
+    with open_db() as db:
+        approval = acquisition_service.request(
+            db, current_actor(db), number, source, format_, scelle,
+            description=description, seized_by=saisi_par, seized_at=saisi_le, write_blocker=bloqueur,
+        )
+    console.print(f"Demande d'acquisition n° {approval.id} enregistrée : une seconde personne (L3) doit l'approuver.")
+    console.print(f"  Approbation : argus-df case approve {approval.id}")
+
+
+@acquisition_app.command("run")
+@handle_errors
+def acquisition_run(
+    approval_id: int,
+    vers: Annotated[Path | None, typer.Option(help="Dossier où écrire l'image (défaut : sous l'espace ARGUS).")] = None,
+) -> None:
+    """Exécute une acquisition approuvée : produit l'image, la vérifie, l'inscrit comme preuve."""
+    dest = vers or (paths().home / "acquisitions")
+    with open_db() as db:
+        acq = acquisition_service.run(db, current_actor(db), approval_id, dest)
+    console.print(f"[green]Acquisition n° {acq.id} terminée[/green] ({acq.fmt}) — preuve inscrite dans le dossier.")
+    console.print(f"  Source        : {escape(acq.source)}")
+    console.print(f"  Image         : {escape(acq.out_path or '-')}")
+    console.print(f"  Outil         : {escape((acq.tool + ' ' + acq.tool_version).strip())}")
+    console.print(f"  SHA-256 image : {acq.sha256}")
+    if acq.verify_status == "ok":
+        console.print("  Vérification  : [green]la source et l'image concordent[/green]")
+    else:
+        console.print("  Vérification  : [red]DISCORDANCE entre la source et l'image[/red]")
+    if acq.write_blocker:
+        console.print(f"  Bloqueur déclaré : {escape(acq.write_blocker)}")
+    if acq.device_model or acq.device_serial:
+        console.print(f"  Support       : {escape(acq.device_model or '?')} / n° {escape(acq.device_serial or '?')}")
+
+
+def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
+    return {
+        "id": a.id, "format": a.fmt, "statut": a.status, "verification": a.verify_status,
+        "source": a.source, "source_type": a.source_kind, "image": a.out_path,
+        "outil": (a.tool + " " + a.tool_version).strip(), "sha256": a.sha256,
+        "sha256_source_inscrit": a.acquired_sha1, "bloqueur": a.write_blocker,
+        "support": {"modele": a.device_model, "serie": a.device_serial, "taille": a.device_size},
+        "evidence_id": a.evidence_id, "preuve": preuve, "cree_le": a.started_at, "termine_le": a.finished_at,
+    }
+
+
+@acquisition_app.command("list")
+@handle_errors
+def acquisition_list(number: str, as_json: JsonOpt = False) -> None:
+    """Liste les acquisitions d'un dossier."""
+    with open_db() as db:
+        acq_actor = current_actor(db)
+        data = [
+            _acq_dict(a, acquisition_service.evidence_label(db, a))
+            for a in acquisition_service.list_acquisitions(db, acq_actor, number)
+        ]
+    if as_json:
+        return emit_json(data)
+    table = Table("N°", "Format", "Statut", "Vérif.", "Source", "Image", "Preuve", "Outil")
+    for a in data:
+        table.add_row(
+            str(a["id"]), a["format"], a["statut"], a["verification"] or "-",
+            escape(a["source"]), escape(Path(a["image"]).name if a["image"] else "-"),
+            a["preuve"] or "-", escape(a["outil"] or "-"),
+        )  # fmt: skip
+    console.print(table)
+    console.print(f"{len(data)} acquisition(s) — dossier {number}")
+
+
+@acquisition_app.command("show")
+@handle_errors
+def acquisition_show(number: str, as_json: JsonOpt = False) -> None:
+    """Détaille les acquisitions d'un dossier (source, image, empreintes, état du support)."""
+    with open_db() as db:
+        acq_actor = current_actor(db)
+        data = [
+            _acq_dict(a, acquisition_service.evidence_label(db, a))
+            for a in acquisition_service.list_acquisitions(db, acq_actor, number)
+        ]
+    if as_json:
+        return emit_json(data)
+    for a in data:
+        verdict = "concordance" if a["verification"] == "ok" else (a["verification"] or "-")
+        console.print(f"[bold]Acquisition n° {a['id']}[/bold] — {a['format']} — {a['statut']} — vérif. {verdict}")
+        console.print(f"  Source  : {escape(a['source'])} ({a['source_type']})")
+        console.print(f"  Image   : {escape(a['image'] or '-')}")
+        console.print(f"  Preuve  : {a['preuve'] or '-'}")
+        console.print(f"  Outil   : {escape(a['outil'] or '-')}")
+        console.print(f"  SHA-256 : {a['sha256'] or '-'}")
+        if a["bloqueur"]:
+            console.print(f"  Bloqueur déclaré : {escape(a['bloqueur'])}")
+        s = a["support"]
+        if s["modele"] or s["serie"]:
+            console.print(f"  Support : {escape(s['modele'] or '?')} / n° {escape(s['serie'] or '?')}")
+    if not data:
+        console.print(f"Aucune acquisition dans le dossier {number}.")
 
 
 # --- Chronologie (phase 4) ---------------------------------------------------
