@@ -93,7 +93,21 @@ def login(db: Session, username: str, password: str) -> str:
     """Retourne un jeton de session. Un échec ne dit pas si le compte existe."""
     user = db.scalar(select(User).where(User.username == username))
     if user is None or not user.active or not security.verify_password(user.password_hash, password):
-        audit.append(db, actor=None, action="auth.login", outcome="refuse", params={"username": username}, detail=INVALID_LOGIN)
+        # On consigne l'identifiant tenté — utile pour repérer un balayage de comptes — et on le rend
+        # visible dans « audit log » (colonne Détail). Mais jamais un mot de passe tapé par erreur dans
+        # ce champ : si la saisie n'a pas la forme d'un identifiant, on ne garde qu'une mention neutre.
+        # Le ralentissement des essais répétés est assuré par Argon2id (verify_password), coûteux en
+        # mémoire et en temps ; il n'y a pas de verrouillage de compte, pour ne jamais bloquer
+        # l'enquêteur sur son propre poste au milieu d'une investigation.
+        tente = username if USERNAME_RE.match(username) else "(format d'identifiant invalide)"
+        audit.append(
+            db,
+            actor=None,
+            action="auth.login",
+            outcome="refuse",
+            params={"username": tente},
+            detail=f"{INVALID_LOGIN} Identifiant tenté : {tente}",
+        )
         db.commit()
         raise ValidationError(INVALID_LOGIN)
     token = security.new_token()

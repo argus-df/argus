@@ -27,6 +27,18 @@ pipx install argus-df
 
 Ouvrez un nouveau terminal, puis lancez `argus-df --version`.
 
+Tant qu'ARGUS DF n'est pas publié sur PyPI (voir [distribution.md](distribution.md)), ou pour installer
+une version locale, pipx s'installe depuis le clone, sans dépendre de l'accès à GitHub ensuite :
+
+```
+sudo apt install pipx git
+git clone https://github.com/argus-df/argus && cd argus
+pipx install .
+```
+
+`pipx install .` construit le paquet depuis les sources et le pose dans son propre environnement, avec
+le Python de Kali. C'est le même résultat que `pipx install argus-df`, à partir du dépôt plutôt que de PyPI.
+
 pipx place ARGUS DF dans son propre environnement et utilise le Python de Kali (3.13 ou 3.14 selon sa version). Les dépendances
 natives (pytsk3, libewf-python, PySide6, argon2) sont publiées précompilées : aucun compilateur n'est
 nécessaire. Sur une Kali minimale, voir plus bas les bibliothèques de l'interface graphique.
@@ -55,9 +67,10 @@ La ligne de commande n'a besoin d'aucun paquet supplémentaire. L'interface grap
   `libglib2.0-0t64` manque à une Kali minimale alors qu'Ubuntu la fournit. Sans elle, Qt ne se
   charge pas. C'est le seul défaut que le premier passage sur Kali a révélé.
 
-Pour l'affichage sous X11, Qt 6 demande en plus `libxcb-cursor0`. **Ce point n'est pas vérifié en
-CI** : l'interface n'y est essayée que sans écran (`QT_QPA_PLATFORM=offscreen`). Si l'interface
-refuse de démarrer avec « could not load the Qt platform plugin "xcb" », installez
+Pour l'affichage sous X11, Qt 6 demande en plus `libxcb-cursor0`. Le job « Interface sur affichage
+réel (X11, Xvfb) » de la CI lance désormais les tests de l'interface sur un vrai serveur X virtuel
+(Xvfb, greffon `xcb`, avec `libxcb-cursor0`) : ce chemin est donc vérifié à chaque poussée. Si
+l'interface refuse de démarrer avec « could not load the Qt platform plugin "xcb" », installez
 `libxcb-cursor0`.
 
 ### Depuis les sources
@@ -98,8 +111,10 @@ Ce relevé prépare un éventuel paquet `.deb` qui s'appuierait sur les paquets 
   Apple Silicon sous virtualisation), mais aucun essai n'a été fait.
 - **Bureau réel.** La suite de tests et l'analyse d'une image n'ont tourné que dans le conteneur Kali. Sur
   un poste avec bureau, seules l'installation et la connexion ont été essayées.
-- **Interface.** Vérifiée sous Wayland jusqu'à la connexion. Sous X11, la fenêtre s'ouvre (XWayland), mais
-  la connexion n'y a pas été essayée. Aucun essai au clavier par une personne n'est consigné.
+- **Interface.** Les tests de l'interface tournent sur un affichage X11 réel en CI (Xvfb, greffon `xcb`).
+  Sur un poste Kali 2026.1 avec bureau, elle a été ouverte jusqu'à la connexion sous Wayland natif. L'essai
+  automatisé sous Wayland (compositeur Weston sans écran) en CI reste à ajouter. Aucun essai au clavier par
+  une personne n'est consigné.
 - **Nom de la fenêtre.** Sous Wayland, elle s'annonce comme `python3` : le bureau peut afficher un nom et une
   icône génériques. Ce sera corrigé avec le fichier `.desktop` du futur paquet Debian.
 - **Exécutable.** L'archive autonome embarque son propre Python 3.12, pas celui de Kali.
