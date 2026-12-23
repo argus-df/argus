@@ -26,9 +26,10 @@ from argus.core import db as dbmod
 from argus.core import security
 from argus.core.authz import LEVEL_LABELS, Level
 from argus.core.errors import ArgusError, IntegrityFailure, ValidationError
+from argus.core.models import User
 from argus.forensics import timeline as tl
 from argus.formation import promotion as promotion_mod
-from argus.services import accounts, analysis, audit_service, cases, evidence, setup
+from argus.services import accounts, analysis, audit_service, cases, evidence, habilitations, setup
 from argus.services import acquisition as acquisition_service
 from argus.services import exam as exam_service
 from argus.services import exercise as exercise_service
@@ -39,6 +40,7 @@ from argus.services import timeline as timeline_service
 
 app = typer.Typer(help="ARGUS DF (Digital Forensics) - plateforme d'investigation numérique.", no_args_is_help=True, add_completion=False)
 user_app = typer.Typer(help="Comptes utilisateurs (administrateur).", no_args_is_help=True)
+habilitation_app = typer.Typer(help="Habilitations aux actes sensibles, liées à la certification (administrateur).", no_args_is_help=True)
 case_app = typer.Typer(help="Dossiers d'enquête.", no_args_is_help=True)
 evidence_app = typer.Typer(help="Preuves et empreintes.", no_args_is_help=True)
 acquisition_app = typer.Typer(help="Acquisition d'un support en image forensique (mandat + double validation).", no_args_is_help=True)
@@ -47,6 +49,7 @@ report_app = typer.Typer(help="Rapports d'expertise signés.", no_args_is_help=T
 timeline_app = typer.Typer(help="Chronologie du dossier (horodatages des systèmes de fichiers).", no_args_is_help=True)
 artefacts_app = typer.Typer(help="Artefacts Windows : registre et navigateurs.", no_args_is_help=True)
 app.add_typer(user_app, name="user")
+app.add_typer(habilitation_app, name="habilitation")
 app.add_typer(case_app, name="case")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(acquisition_app, name="acquisition")
@@ -263,6 +266,65 @@ def user_disable(username: str) -> None:
     with open_db() as db:
         accounts.disable_user(db, current_actor(db), username)
     console.print(f"Compte désactivé : {username}")
+
+
+# --- Habilitations (actes sensibles, liées à la certification) ---------------
+
+
+def _hab_dict(db, h) -> dict[str, Any]:
+    user = db.get(User, h.user_id)
+    if h.revoked_at is not None:
+        etat = "révoquée"
+    elif h.expires_at is not None and h.expires_at <= clock.now_iso():
+        etat = "expirée"
+    else:
+        etat = "active"
+    return {
+        "username": user.username if user is not None else str(h.user_id),
+        "domaine": h.domain, "certificat": h.certificate, "accordee_le": h.granted_at,
+        "expire_le": h.expires_at, "revoquee_le": h.revoked_at, "etat": etat,
+    }
+
+
+@habilitation_app.command("grant")
+@handle_errors
+def habilitation_grant(
+    username: str,
+    domaine: str,
+    certificat: Annotated[str, typer.Option("--certificat", help="Référence de l'attestation (organisme, n°, date).")],
+    jusqu_au: Annotated[str | None, typer.Option("--jusqu-au", help="Fin d'habilitation, AAAA-MM-JJ.")] = None,
+) -> None:
+    """Habilite une personne à un domaine d'actes sensibles (ex. « acquisition »)."""
+    with open_db() as db:
+        habilitations.grant(db, current_actor(db), username, domaine, certificat, parse_day(jusqu_au))
+    console.print(f"{username} habilité pour « {domaine} »" + (f" jusqu'au {jusqu_au}" if jusqu_au else ""))
+
+
+@habilitation_app.command("revoke")
+@handle_errors
+def habilitation_revoke(username: str, domaine: str) -> None:
+    """Révoque l'habilitation d'une personne pour un domaine."""
+    with open_db() as db:
+        habilitations.revoke(db, current_actor(db), username, domaine)
+    console.print(f"Habilitation « {domaine} » de {username} révoquée")
+
+
+@habilitation_app.command("list")
+@handle_errors
+def habilitation_list(
+    username: Annotated[str | None, typer.Argument(help="Filtrer sur une personne.")] = None,
+    as_json: JsonOpt = False,
+) -> None:
+    """Liste les habilitations (toutes, ou celles d'une personne)."""
+    with open_db() as db:
+        data = [_hab_dict(db, h) for h in habilitations.list_habilitations(db, current_actor(db), username)]
+    if as_json:
+        return emit_json(data)
+    table = Table("Utilisateur", "Domaine", "Attestation", "Échéance", "État")
+    for h in data:
+        table.add_row(h["username"], h["domaine"], escape(h["certificat"]), (h["expire_le"] or "-")[:10], h["etat"])
+    console.print(table)
+    console.print(f"{len(data)} habilitation(s)")
 
 
 # --- Dossiers ----------------------------------------------------------------
