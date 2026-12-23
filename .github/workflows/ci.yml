@@ -42,6 +42,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-hivex >/dev/null
+          # Les étapes E01/disques tournent sous sudo et laissent tests/data appartenant à root ;
+          # on rend l'arbre au compte courant pour que la génération des hives (sans sudo) puisse
+          # créer le sous-dossier « hives » et y écrire, puis que l'upload lise les fichiers.
+          sudo chown -R "$(id -u):$(id -g)" tests/data
           python3 scripts/make_registry_hives.py tests/data/disks/hives
       - name: Afficher les références
         run: |
