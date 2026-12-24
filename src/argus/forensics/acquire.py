@@ -52,6 +52,18 @@ def tool_version(name: str) -> str:
     return "inconnue"
 
 
+def _version_only(tool: str, banner: str) -> str:
+    """Numéro de version seul : retire le nom de l'outil répété en tête et une queue « started at … »,
+    pour éviter « dc3dd dc3dd 7.2.646 started at … » (le nom est déjà stocké à part, dans « tool »)."""
+    text = banner.strip()
+    idx = text.lower().find(" started")
+    if idx != -1:
+        text = text[:idx].strip()
+    if text.lower().startswith(tool.lower()):
+        text = text[len(tool):].strip()
+    return text or "inconnue"
+
+
 def classify_source(path: Path) -> str:
     """« bloc » pour un périphérique bloc, « fichier » sinon."""
     try:
@@ -187,7 +199,7 @@ def acquire_ewf(
     if not first.is_file():
         raise AcquireError(f"ewfacquire n'a pas produit {first.name}.")
     segments = [Path(p) for p in pyewf.glob(str(first))]
-    return AcquireResult(first, segments, "ewfacquire", tool_version("ewfacquire"), (run.stdout or run.stderr))
+    return AcquireResult(first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")), (run.stdout or run.stderr))
 
 
 def acquire_raw(source: Path, target: Path) -> AcquireResult:
@@ -202,4 +214,4 @@ def acquire_raw(source: Path, target: Path) -> AcquireResult:
     # dc3dd écrit sa bannière (version comprise) et son journal sur la sortie d'erreur.
     banner = (run.stderr or run.stdout).strip()
     version = next((ln.strip() for ln in banner.splitlines() if ln.lower().startswith("dc3dd")), tool_version("dc3dd"))
-    return AcquireResult(target, [target], "dc3dd", version, banner)
+    return AcquireResult(target, [target], "dc3dd", _version_only("dc3dd", version), banner)

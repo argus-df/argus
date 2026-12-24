@@ -41,6 +41,14 @@ def _approved(ws, source, fmt="ewf", *, number=CASE, scelle="S-700"):
 # --- Encapsulation des outils (sans ewfacquire/dc3dd) ------------------------------
 
 
+def test_version_only_retire_le_nom_repete_et_l_horodatage():
+    """Le champ outil ne doit plus répéter le nom (« dc3dd dc3dd … ») ni traîner « started at … »."""
+    assert acquire._version_only("ewfacquire", "ewfacquire 20140816") == "20140816"
+    assert acquire._version_only("dc3dd", "dc3dd 7.2.646 started at 2026-12-23 12:00:00") == "7.2.646"
+    assert acquire._version_only("dc3dd", "7.2.646") == "7.2.646"  # déjà propre
+    assert acquire._version_only("ewfacquire", "ewfacquire") == "inconnue"  # rien après le nom
+
+
 def test_source_digests_et_etat_sur_fichier(fat16):
     raw, _ = fat16
     d = acquire.source_digests(raw)
