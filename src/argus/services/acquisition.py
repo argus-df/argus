@@ -18,6 +18,7 @@ ewfacquire = empreintes de la source) puis **inscrite comme preuve** du dossier.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from sqlalchemy import select
@@ -40,6 +41,12 @@ VALID_FORMATS = {"ewf", "raw"}
 def _next_label(db: Session, case_id: int) -> str:
     count = len(list(db.scalars(select(Evidence.id).where(Evidence.case_id == case_id))))
     return f"E-{count + 1:02d}"
+
+
+def _safe(text: str) -> str:
+    """Numéro de dossier rendu sûr pour un nom de fichier (lettres, chiffres, ., _ et -)."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._-")
+    return cleaned or "dossier"
 
 
 def request(
@@ -114,6 +121,14 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
             raise NotFound(f"Source introuvable : {source}")
         dest = Path(dest_dir)
         dest.mkdir(parents=True, exist_ok=True)
+        base = f"acq-{_safe(case.number)}-{approval.id}"
+        existing = sorted(dest.glob(f"{base}.*"))
+        if existing:
+            noms = ", ".join(p.name for p in existing[:5])
+            raise ValidationError(
+                f"Acquisition refusée : des fichiers « {base}.* » existent déjà dans {dest} ({noms}). "
+                "ARGUS n'écrase jamais une image : choisissez un autre dossier (« --vers ») ou retirez ces fichiers."
+            )
 
         kind = acquire.classify_source(source)
         dev = acquire.device_state(source)
@@ -132,7 +147,7 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
 
         if fmt == "ewf":
             res = acquire.acquire_ewf(
-                source, dest / f"acq-{approval.id}", case_number=case.number,
+                source, dest / base, case_number=case.number,
                 description=p.get("description", "") or seal, label=label, examiner=actor.username,
                 note=f"ARGUS DF {__version__}",
             )
@@ -141,7 +156,7 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
             acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
             verify_ok = acq.acquired_md5 == src.md5 and acq.acquired_sha1 == src.sha1
         else:  # raw
-            res = acquire.acquire_raw(source, dest / f"acq-{approval.id}.raw")
+            res = acquire.acquire_raw(source, dest / f"{base}.raw")
             acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1
 
         digests = hash_files(res.segments)

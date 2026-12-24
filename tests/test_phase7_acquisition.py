@@ -88,6 +88,23 @@ def test_run_exige_une_demande_approuvee(workspace, fat16, tmp_path):
         acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
 
 
+def test_run_refuse_d_ecraser_une_image_existante(workspace, fat16, tmp_path):
+    """Garde-fou : une acquisition n'écrase jamais un fichier déjà présent (RAW et E01).
+
+    Le refus précède tout appel d'outil : ce test tourne sans ewfacquire ni dc3dd.
+    """
+    raw, _ = fat16
+    for fmt, suffix in (("raw", ".raw"), ("ewf", ".E01")):
+        ap = _approved(workspace, raw, fmt, scelle=f"S-{fmt}")
+        cible = tmp_path / f"acq-{CASE}-{ap.id}{suffix}"
+        cible.write_bytes(b"contenu anterieur")
+        with pytest.raises(ValidationError, match="existent déjà"):
+            acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path)
+        assert cible.read_bytes() == b"contenu anterieur"  # intact : aucun outil n'a été lancé
+        last = audit.last_entry(workspace.db)
+        assert (last.action, last.outcome) == ("acquisition.run", "echec")
+
+
 def test_request_refuse_dossier_cloture(workspace, fat16):
     closing = cases.request_close(workspace.db, workspace.actor("expert"), CASE)
     cases.approve(workspace.db, workspace.actor("expert2"), closing.id)
