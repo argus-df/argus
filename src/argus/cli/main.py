@@ -967,7 +967,9 @@ def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
         "id": a.id, "format": a.fmt, "statut": a.status, "verification": a.verify_status,
         "source": a.source, "source_type": a.source_kind, "image": a.out_path,
         "outil": (a.tool + " " + a.tool_version).strip(), "sha256": a.sha256,
-        "sha256_source_inscrit": a.acquired_sha1, "bloqueur": a.write_blocker,
+        "md5_source": a.source_md5, "sha1_source": a.source_sha1, "sha256_source": a.source_sha256,
+        "empreintes_e01_inscrites": {"md5": a.acquired_md5, "sha1": a.acquired_sha1},
+        "bloqueur": a.write_blocker,
         "support": {"modele": a.device_model, "serie": a.device_serial, "taille": a.device_size},
         "evidence_id": a.evidence_id, "preuve": preuve, "cree_le": a.started_at, "termine_le": a.finished_at,
     }

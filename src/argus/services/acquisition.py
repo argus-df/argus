@@ -170,7 +170,8 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
             status="en_cours", source=str(source), source_kind=kind, fmt=fmt,
             write_blocker=p.get("write_blocker", ""), device_model=dev.model, device_serial=dev.serial,
             device_size=dev.size, smart=json.dumps(dev.smart, ensure_ascii=False) if dev.smart else None,
-            argus_version=__version__, source_size=src.size, errors="[]",
+            argus_version=__version__, source_size=src.size,
+            source_md5=src.md5, source_sha1=src.sha1, source_sha256=src.sha256, errors="[]",
         )
         db.add(acq)
         db.flush()
