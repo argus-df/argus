@@ -143,6 +143,29 @@ def test_run_refuse_source_disparue(workspace, fat16, tmp_path):
         acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path / "sortie")
 
 
+# --- Interface CLI (sans outil) ----------------------------------------------------
+
+
+def test_run_signale_metadonnees_support_absentes(workspace, monkeypatch, tmp_path):
+    """Périphérique bloc sans relevé hdparm/smartctl : la CLI le signale au lieu de laisser les champs vides."""
+    from types import SimpleNamespace
+
+    from typer.testing import CliRunner
+
+    from argus.cli.main import app
+    from argus.services import acquisition as acq_service
+
+    faux = SimpleNamespace(
+        id=1, fmt="raw", source="/dev/sdb", out_path="/preuves/acq-CASE-2026-001-1.raw",
+        tool="dc3dd", tool_version="7.2.646", sha256="a" * 64, sha512="b" * 128, verify_status="ok",
+        write_blocker="Tableau T8u", device_model=None, device_serial=None, source_kind="bloc",
+    )  # fmt: skip
+    monkeypatch.setattr(acq_service, "run", lambda *a, **k: faux)
+    result = CliRunner().invoke(app, ["--home", str(tmp_path / "home"), "acquisition", "run", "1"])
+    assert result.exit_code == 0, result.output
+    assert "non relevés" in result.output
+
+
 def test_evidence_label_pointe_vers_la_preuve(workspace, fat16):
     """L'acquisition expose la référence de la preuve qu'elle a inscrite (E-01)."""
     ws, (raw, _) = workspace, fat16

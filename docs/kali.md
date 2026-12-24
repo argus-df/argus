@@ -129,8 +129,24 @@ argus-df habilitation grant expert1 acquisition --certificat "ISO 27037 / attest
 argus-df habilitation grant expert2 acquisition --certificat "ISO 27037 / attest. 2026-15"   # administrateur
 argus-df acquisition request CASE-2026-001 /dev/sdb --format ewf --scelle S-1 --bloqueur "Tableau T8u"
 argus-df case approve 1          # par un second expert L3, habilité lui aussi
-sudo argus-df acquisition run 1  # root pour lire le périphérique ; l'image devient une preuve du dossier
+argus-df acquisition run 1       # sous le compte de l'enquêteur ; l'image devient une preuve du dossier
 ```
+
+**Accès au périphérique, sans `sudo`.** ARGUS range la session et la base par compte système
+(`sessions/<utilisateur>.json`). `sudo argus-df …` repart sous root : espace non initialisé, aucune session
+ouverte, et `argus-df` posé par pipx dans `~/.local/bin` hors du PATH de root. Gardez donc ARGUS sous le
+compte de l'enquêteur et ouvrez-lui le périphérique **en lecture seule** le temps de l'acquisition :
+
+```
+sudo setfacl -m u:$USER:r /dev/sdb   # accès lecture seule, avant « acquisition run »
+argus-df acquisition run 1
+sudo setfacl -x u:$USER /dev/sdb     # retirer l'accès ensuite
+```
+
+Avec un accès en lecture seule (sans root), `hdparm` et `smartctl` ne peuvent en général plus relever le
+modèle, le numéro de série et l'état SMART : ARGUS l'indique alors explicitement au lieu de laisser ces
+champs vides. Pour conserver ce relevé, lancez l'acquisition depuis un compte autorisé à interroger le
+périphérique. Ce chemin (ACL en lecture seule) n'a pas encore été validé de bout en bout sur un vrai disque.
 
 Le job `acquisition` de la CI installe ces outils et exerce l'acquisition (E01 et RAW) sur une
 source-fichier, sans root.

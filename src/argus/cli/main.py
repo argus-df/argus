@@ -955,6 +955,11 @@ def acquisition_run(
         console.print(f"  Bloqueur déclaré : {escape(acq.write_blocker)}")
     if acq.device_model or acq.device_serial:
         console.print(f"  Support       : {escape(acq.device_model or '?')} / n° {escape(acq.device_serial or '?')}")
+    elif acq.source_kind == "bloc":
+        console.print(
+            "  Support       : [yellow]modèle, n° de série et état SMART non relevés[/yellow] "
+            "(hdparm/smartctl indisponibles ou accès en lecture seule)."
+        )
 
 
 def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
@@ -1016,6 +1021,8 @@ def acquisition_show(number: str, as_json: JsonOpt = False) -> None:
         s = a["support"]
         if s["modele"] or s["serie"]:
             console.print(f"  Support : {escape(s['modele'] or '?')} / n° {escape(s['serie'] or '?')}")
+        elif a["source_type"] == "bloc":
+            console.print("  Support : [yellow]modèle, n° de série et état SMART non relevés[/yellow] (droits insuffisants).")
     if not data:
         console.print(f"Aucune acquisition dans le dossier {number}.")
 
