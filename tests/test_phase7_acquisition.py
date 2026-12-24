@@ -184,6 +184,27 @@ def test_acq_dict_etiquette_les_empreintes_de_source():
     assert d["empreintes_e01_inscrites"] == {"md5": "0" * 32, "sha1": "1" * 40}
 
 
+def test_run_discordance_sort_en_echec_integrite(workspace, monkeypatch, tmp_path):
+    """Discordance source/image : la CLI sort en code 5 (IntegrityFailure) avec un message rouge en tête."""
+    from types import SimpleNamespace
+
+    from typer.testing import CliRunner
+
+    from argus.cli.main import app
+    from argus.core.errors import IntegrityFailure
+    from argus.services import acquisition as acq_service
+
+    faux = SimpleNamespace(
+        id=2, fmt="raw", source="/src.raw", out_path="/preuves/acq-CASE-2026-001-2.raw",
+        tool="dc3dd", tool_version="7.2.646", sha256="a" * 64, sha512="b" * 128, verify_status="discordance",
+        write_blocker="", device_model=None, device_serial=None, source_kind="fichier",
+    )  # fmt: skip
+    monkeypatch.setattr(acq_service, "run", lambda *a, **k: faux)
+    result = CliRunner().invoke(app, ["--home", str(tmp_path / "home"), "acquisition", "run", "2"])
+    assert result.exit_code == IntegrityFailure.exit_code  # 5
+    assert "NON CONFORME" in result.output
+
+
 def test_evidence_label_pointe_vers_la_preuve(workspace, fat16):
     """L'acquisition expose la référence de la preuve qu'elle a inscrite (E-01)."""
     ws, (raw, _) = workspace, fat16

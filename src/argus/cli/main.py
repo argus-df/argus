@@ -942,7 +942,14 @@ def acquisition_run(
     dest = vers or (paths().home / "acquisitions")
     with open_db() as db:
         acq = acquisition_service.run(db, current_actor(db), approval_id, dest)
-    console.print(f"[green]Acquisition n° {acq.id} terminée[/green] ({acq.fmt}) — preuve inscrite dans le dossier.")
+    conforme = acq.verify_status == "ok"
+    if conforme:
+        console.print(f"[green]Acquisition n° {acq.id} terminée[/green] ({acq.fmt}) — preuve inscrite dans le dossier.")
+    else:
+        console.print(
+            f"[red]Acquisition n° {acq.id} NON CONFORME[/red] ({acq.fmt}) : la source et l'image ne concordent "
+            "pas. La preuve est inscrite et le journal en garde la trace."
+        )
     console.print(f"  Source        : {escape(acq.source)}")
     console.print(f"  Image         : {escape(acq.out_path or '-')}")
     console.print(f"  Outil         : {escape((acq.tool + ' ' + acq.tool_version).strip())}")
@@ -960,6 +967,8 @@ def acquisition_run(
             "  Support       : [yellow]modèle, n° de série et état SMART non relevés[/yellow] "
             "(hdparm/smartctl indisponibles ou accès en lecture seule)."
         )
+    if not conforme:
+        raise typer.Exit(IntegrityFailure.exit_code)
 
 
 def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
