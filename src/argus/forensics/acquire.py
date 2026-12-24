@@ -21,11 +21,13 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from argus.core.errors import ArgusError
+
 CHUNK = 4 * 1024 * 1024
 
 
-class AcquireError(RuntimeError):
-    """Un outil d'acquisition est absent ou a échoué."""
+class AcquireError(ArgusError):
+    """Un outil d'acquisition est absent ou a échoué (message métier, jamais une trace Python)."""
 
 
 def tool_available(name: str) -> bool:

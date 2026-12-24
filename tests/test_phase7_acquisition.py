@@ -15,7 +15,7 @@ import shutil
 import pytest
 
 from argus.core import audit, clock
-from argus.core.errors import NotFound, PermissionDenied, ValidationError
+from argus.core.errors import ArgusError, NotFound, PermissionDenied, ValidationError
 from argus.core.hashing import hash_files
 from argus.core.models import Acquisition, Evidence
 from argus.forensics import acquire
@@ -115,6 +115,32 @@ def test_request_refuse_dossier_cloture(workspace, fat16):
 def test_view_refuse_non_affecte(workspace):
     with pytest.raises(PermissionDenied):
         acquisition.list_acquisitions(workspace.db, workspace.actor("outsider"), CASE)
+
+
+def test_acquire_error_est_une_erreur_metier():
+    """Outil absent : plus de trace Python. AcquireError est une ArgusError (message propre, code 1)."""
+    assert issubclass(acquire.AcquireError, ArgusError)
+    with pytest.raises(acquire.AcquireError) as exc:
+        acquire.require_tool("outil-acquisition-inexistant-xyz")
+    assert exc.value.exit_code == 1
+
+
+def test_request_refuse_source_inattendue(workspace, tmp_path):
+    """Un dossier (ou fichier spécial) en source : refus propre dès la demande, avant l'approbateur."""
+    with pytest.raises(ValidationError, match="inattendue"):
+        acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(tmp_path), "raw", "S-1")
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome) == ("acquisition.request", "echec")
+
+
+def test_run_refuse_source_disparue(workspace, fat16, tmp_path):
+    """Source présente à la demande puis disparue : run refuse proprement (NotFound), sans trace Python."""
+    src = tmp_path / "copie-source.raw"
+    src.write_bytes(fat16[0].read_bytes())
+    ap = _approved(workspace, src, "raw", scelle="S-disp")
+    src.unlink()
+    with pytest.raises(NotFound, match="introuvable"):
+        acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path / "sortie")
 
 
 def test_evidence_label_pointe_vers_la_preuve(workspace, fat16):

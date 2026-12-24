@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import stat
 from pathlib import Path
 
 from sqlalchemy import select
@@ -47,6 +48,29 @@ def _safe(text: str) -> str:
     """Numéro de dossier rendu sûr pour un nom de fichier (lettres, chiffres, ., _ et -)."""
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._-")
     return cleaned or "dossier"
+
+
+def _check_source(source: Path) -> None:
+    """Refuse proprement une source absente, illisible, ou qui n'est ni un fichier ordinaire ni un
+    périphérique bloc — au lieu de laisser remonter une trace Python (PermissionError, etc.)."""
+    try:
+        mode = source.stat().st_mode
+    except FileNotFoundError:
+        raise NotFound(f"Source introuvable : {source}") from None
+    except OSError as exc:
+        raise ValidationError(f"Source illisible : {source} ({exc.strerror or exc}).") from None
+    if not (stat.S_ISREG(mode) or stat.S_ISBLK(mode)):
+        raise ValidationError(
+            f"Source inattendue : {source}. ARGUS n'acquiert qu'un fichier image ordinaire "
+            "ou un périphérique bloc (ni dossier, ni fichier spécial)."
+        )
+    try:
+        with open(source, "rb") as f:
+            f.read(1)
+    except OSError as exc:
+        raise ValidationError(
+            f"Source illisible : {source} ({exc.strerror or exc}). Vérifiez les droits d'accès."
+        ) from None
 
 
 def request(
@@ -80,6 +104,8 @@ def request(
             raise ValidationError(f"Format inconnu : {fmt}. Attendu : « ewf » ou « raw ».")
         if not seal_number.strip():
             raise ValidationError("Le numéro de scellé est obligatoire.")
+        # Type et lisibilité de la source contrôlés dès la demande, avant de mobiliser l'approbateur.
+        _check_source(Path(source))
         approval = Approval(
             case_id=case.id,
             action="acquisition",
@@ -117,8 +143,7 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         source = Path(p["source"])
         fmt = p["format"]
         seal = p.get("seal_number", "")
-        if not source.exists():
-            raise NotFound(f"Source introuvable : {source}")
+        _check_source(source)  # revérifié : la source a pu changer depuis la demande
         dest = Path(dest_dir)
         dest.mkdir(parents=True, exist_ok=True)
         base = f"acq-{_safe(case.number)}-{approval.id}"
@@ -132,7 +157,12 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
 
         kind = acquire.classify_source(source)
         dev = acquire.device_state(source)
-        src = acquire.source_digests(source)
+        try:
+            src = acquire.source_digests(source)
+        except OSError as exc:
+            raise ValidationError(
+                f"Source illisible : {source} ({exc.strerror or exc}). Vérifiez les droits d'accès."
+            ) from None
         label = _next_label(db, case.id)
 
         acq = Acquisition(
