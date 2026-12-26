@@ -267,21 +267,31 @@ def test_run_signale_metadonnees_support_absentes(workspace, monkeypatch, tmp_pa
 
 
 def test_acq_dict_etiquette_les_empreintes_de_source():
-    """JSON : les empreintes de la source sont correctement étiquetées (un SHA-1 passait pour un SHA-256)."""
+    """JSON : empreintes de source bien étiquetées ; « empreintes_e01_inscrites » seulement pour l'E01."""
     from argus.cli.main import _acq_dict
     from argus.core.models import Acquisition
 
-    a = Acquisition(
+    raw = Acquisition(
         id=3, case_id=1, approval_id=1, actor_id=1, started_at="2026-12-24T00:00:00Z",
         status="terminee", source="/dev/sdb", source_kind="bloc", fmt="raw", argus_version="test",
         tool="dc3dd", tool_version="7.2.646", sha256="3" * 64,
         source_md5="0" * 32, source_sha1="1" * 40, source_sha256="2" * 64,
         acquired_md5="0" * 32, acquired_sha1="1" * 40,
     )  # fmt: skip
-    d = _acq_dict(a)
+    d = _acq_dict(raw)
     assert "sha256_source_inscrit" not in d  # l'ancienne étiquette trompeuse a disparu
     assert len(d["md5_source"]) == 32 and len(d["sha1_source"]) == 40 and len(d["sha256_source"]) == 64
-    assert d["empreintes_e01_inscrites"] == {"md5": "0" * 32, "sha1": "1" * 40}
+    # RAW : pas d'empreintes « inscrites dans un E01 » (le champ recopiait à tort celles de la source).
+    assert d["empreintes_e01_inscrites"] is None
+
+    ewf = Acquisition(
+        id=4, case_id=1, approval_id=1, actor_id=1, started_at="2026-12-24T00:00:00Z",
+        status="terminee", source="/dev/sdb", source_kind="bloc", fmt="ewf", argus_version="test",
+        tool="ewfacquire", tool_version="20140816", sha256="3" * 64,
+        source_md5="0" * 32, source_sha1="1" * 40, source_sha256="2" * 64,
+        acquired_md5="a" * 32, acquired_sha1="b" * 40,
+    )  # fmt: skip
+    assert _acq_dict(ewf)["empreintes_e01_inscrites"] == {"md5": "a" * 32, "sha1": "b" * 40}
 
 
 def test_run_discordance_sort_en_echec_integrite(workspace, monkeypatch, tmp_path):
