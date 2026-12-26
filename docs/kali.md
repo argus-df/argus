@@ -118,30 +118,35 @@ sudo apt install ewf-tools dc3dd hdparm smartmontools
 
 - `ewf-tools` fournit `ewfacquire` (conteneur E01) ; `dc3dd` produit une image RAW ; `hdparm` et
   `smartmontools` relèvent l'état d'un disque (modèle, numéro de série, santé SMART).
-- Acquérir un **vrai périphérique** (`/dev/sdb`…) exige les droits **root** ; ARGUS ouvre la source en
-  lecture seule et journalise le bloqueur déclaré, sans prétendre le garantir.
+- ARGUS ouvre la source en lecture seule et journalise le bloqueur déclaré, sans prétendre le garantir.
+  Acquérir un **vrai périphérique** (`/dev/sdb`…) suppose un accès **en lecture** au périphérique : voir
+  « Accès au périphérique, sans `sudo` » ci-dessous pour l'ouvrir sans root.
 
 Le demandeur **et** l'approbateur doivent être **habilités** pour le domaine « acquisition » (garde-fou
 certification, voir [habilitation.md](habilitation.md)) : l'administrateur l'enregistre une fois par personne.
 
 ```
-argus-df habilitation grant expert1 acquisition --certificat "ISO 27037 / attest. 2026-14"   # administrateur
-argus-df habilitation grant expert2 acquisition --certificat "ISO 27037 / attest. 2026-15"   # administrateur
+# administrateur : habiliter demandeur et approbateur (une fois par personne)
+argus-df habilitation grant expert1 acquisition --certificat "ISO 27037 / attest. 2026-14"
+argus-df habilitation grant expert2 acquisition --certificat "ISO 27037 / attest. 2026-15"
+
+# enquêteur : ouvrir le périphérique en lecture seule AVANT la demande
+#             (ARGUS vérifie la lisibilité de la source dès « acquisition request »)
+sudo setfacl -m u:$USER:r /dev/sdb
+
 argus-df acquisition request CASE-2026-001 /dev/sdb --format ewf --scelle S-1 --bloqueur "Tableau T8u"
 argus-df case approve 1          # par un second expert L3, habilité lui aussi
-argus-df acquisition run 1       # sous le compte de l'enquêteur ; l'image devient une preuve du dossier
+argus-df acquisition run 1       # l'image devient une preuve du dossier
+sudo setfacl -x u:$USER /dev/sdb # retirer l'accès ensuite
 ```
 
 **Accès au périphérique, sans `sudo`.** ARGUS range la session et la base par compte système
 (`sessions/<utilisateur>.json`). `sudo argus-df …` repart sous root : espace non initialisé, aucune session
 ouverte, et `argus-df` posé par pipx dans `~/.local/bin` hors du PATH de root. Gardez donc ARGUS sous le
-compte de l'enquêteur et ouvrez-lui le périphérique **en lecture seule** le temps de l'acquisition :
-
-```
-sudo setfacl -m u:$USER:r /dev/sdb   # accès lecture seule, avant « acquisition run »
-argus-df acquisition run 1
-sudo setfacl -x u:$USER /dev/sdb     # retirer l'accès ensuite
-```
+compte de l'enquêteur et ouvrez-lui le périphérique **en lecture seule** avec `setfacl` (séquence ci-dessus).
+ARGUS vérifie la lisibilité de la source **dès `acquisition request`** : posez l'ACL **avant** la demande,
+pas seulement avant `run`. Si le support est débranché puis rebranché entre la demande et l'exécution,
+l'ACL est perdue — reposez-la avant `run`.
 
 Avec un accès en lecture seule (sans root), `hdparm` et `smartctl` ne peuvent en général plus relever le
 modèle, le numéro de série et l'état SMART : ARGUS l'indique alors explicitement au lieu de laisser ces
