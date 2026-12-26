@@ -211,7 +211,12 @@ def acquire_ewf(
         str(source),
     ]
     run = subprocess.run(cmd, capture_output=True, text=True)
-    produits = sorted(partiel.parent.glob(f"{partiel.name}.E*"))  # segments de CETTE exécution
+    # Tous les segments de CETTE exécution, extension de 3 caractères : .E01…EZZ, puis .FAA…FZZ, etc.
+    # (ne pas se limiter à « .E* » — ewfacquire passe à .FAA après .EZZ, soit après 775 segments).
+    produits = sorted(
+        p for p in partiel.parent.glob(f"{partiel.name}.*")
+        if len(p.suffix) == 4 and p.suffix[1:].isalnum()
+    )
     if run.returncode != 0:
         _supprimer(produits)
         raise AcquireError(f"ewfacquire a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")

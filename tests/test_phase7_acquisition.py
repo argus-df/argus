@@ -107,7 +107,11 @@ def test_acquire_raw_nettoie_le_partiel_en_cas_d_echec(monkeypatch, tmp_path):
     assert not cible.exists() and not (tmp_path / "acq-CASE-1.raw.partiel").exists()
 
 
-def test_acquire_ewf_renomme_les_segments_au_succes(monkeypatch, tmp_path):
+# Segments au-delà de .EZZ : ewfacquire passe à .FAA (régression du glob « .E* »).
+_SEGMENTS_EWF = ("E01", "EZZ", "FAA")
+
+
+def test_acquire_ewf_renomme_tous_les_segments_au_succes(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     _faux_outil_present(monkeypatch)
@@ -116,8 +120,8 @@ def test_acquire_ewf_renomme_les_segments_au_succes(monkeypatch, tmp_path):
     def faux_run(cmd, **k):
         base = cmd[cmd.index("-t") + 1]
         assert base.endswith(".partiel")
-        Path(f"{base}.E01").write_bytes(b"seg1")
-        Path(f"{base}.E02").write_bytes(b"seg2")
+        for ext in _SEGMENTS_EWF:
+            Path(f"{base}.{ext}").write_bytes(ext.encode())
         return SimpleNamespace(returncode=0, stdout="ewfacquire 20140816", stderr="")
 
     monkeypatch.setattr(acquire.subprocess, "run", faux_run)
@@ -125,22 +129,23 @@ def test_acquire_ewf_renomme_les_segments_au_succes(monkeypatch, tmp_path):
     res = acquire.acquire_ewf(
         tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
     )
-    assert (tmp_path / "acq-CASE-1.E01").read_bytes() == b"seg1"
-    assert (tmp_path / "acq-CASE-1.E02").read_bytes() == b"seg2"
-    assert not (tmp_path / "acq-CASE-1.partiel.E01").exists()
+    for ext in _SEGMENTS_EWF:
+        assert (tmp_path / f"acq-CASE-1.{ext}").read_bytes() == ext.encode()  # .FAA renommé aussi
+        assert not (tmp_path / f"acq-CASE-1.partiel.{ext}").exists()
     assert res.out_path == tmp_path / "acq-CASE-1.E01"
-    assert res.segments == [tmp_path / "acq-CASE-1.E01", tmp_path / "acq-CASE-1.E02"]
+    assert res.segments == [tmp_path / f"acq-CASE-1.{ext}" for ext in _SEGMENTS_EWF]
     assert res.tool == "ewfacquire" and res.tool_version == "20140816"
 
 
-def test_acquire_ewf_nettoie_les_segments_en_cas_d_echec(monkeypatch, tmp_path):
+def test_acquire_ewf_nettoie_tous_les_segments_en_cas_d_echec(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     _faux_outil_present(monkeypatch)
 
     def faux_run(cmd, **k):
         base = cmd[cmd.index("-t") + 1]
-        Path(f"{base}.E01").write_bytes(b"segment partiel")
+        for ext in _SEGMENTS_EWF:
+            Path(f"{base}.{ext}").write_bytes(b"segment partiel")
         return SimpleNamespace(returncode=1, stdout="", stderr="ewfacquire: write error")
 
     monkeypatch.setattr(acquire.subprocess, "run", faux_run)
@@ -149,8 +154,8 @@ def test_acquire_ewf_nettoie_les_segments_en_cas_d_echec(monkeypatch, tmp_path):
         acquire.acquire_ewf(
             tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
         )
+    assert not list(tmp_path.glob("acq-CASE-1.partiel.*"))  # tout nettoyé, .FAA compris
     assert not (tmp_path / "acq-CASE-1.E01").exists()
-    assert not (tmp_path / "acq-CASE-1.partiel.E01").exists()
 
 
 @pytest.mark.skipif(os.name != "posix", reason="modes POSIX (chmod) non significatifs sous Windows")
