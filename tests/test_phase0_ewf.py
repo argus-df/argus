@@ -59,6 +59,20 @@ def test_full_media_read_matches_source(ewf, fat16):
     assert h.hexdigest() == truth["sha256"]
 
 
+def test_content_digests_match_source(ewf, fat16):
+    """ewf_content_digests relit le contenu du conteneur : taille et SHA-256 doivent égaler la source.
+
+    C'est la base de la vérification d'acquisition E01 : ne pas se fier à l'empreinte inscrite,
+    mais relire ce que le conteneur restitue réellement.
+    """
+    from argus.forensics.image import ewf_content_digests
+
+    _, truth = fat16
+    size, sha = ewf_content_digests(ewf)
+    assert size == truth["size"]
+    assert sha == truth["sha256"]
+
+
 def test_listing_and_contents_match_raw(ewf, fat16):
     raw, _ = fat16
     from_raw = {e.path: (e.deleted, e.size, e.sha256() if not e.is_dir else None)

@@ -188,8 +188,10 @@ def acquire_ewf(
 ) -> AcquireResult:
     """Acquiert `source` en conteneur E01 avec ewfacquire (mêmes options que le corpus).
 
-    `-u` : sans interaction ; `-d sha1` : inscrit aussi le SHA-1 ; `-u` relit pour
-    vérifier. `target_base` est le chemin sans suffixe ; ewfacquire ajoute « .E01 ».
+    `-u` : sans interaction (ewfacquire ne relit PAS pour vérifier) ; `-d sha1` : inscrit
+    aussi le SHA-1. La vérification est faite par ARGUS, qui relit le contenu du conteneur
+    produit (voir services.acquisition). `target_base` est le chemin sans suffixe ;
+    ewfacquire ajoute « .E01 ».
     """
     require_tool("ewfacquire")
     # Écriture sous une base provisoire « .partiel » : le nom définitif n'apparaît qu'au succès,

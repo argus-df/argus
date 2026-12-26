@@ -198,6 +198,19 @@ def test_request_refuse_format_inconnu(workspace, fat16):
         acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "iso", "S-1")
 
 
+def test_request_refuse_e01_source_non_multiple_de_512(workspace, tmp_path):
+    """E01 : une source fichier non multiple de 512 serait tronquée par ewfacquire → refus (propose RAW)."""
+    src = tmp_path / "source-1000300.img"
+    src.write_bytes(b"\0" * 1000300)  # 1 000 300 octets : non multiple de 512
+    with pytest.raises(ValidationError, match="512"):
+        acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(src), "ewf", "S-512")
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome) == ("acquisition.request", "echec")
+    # La même source en RAW est acceptée (dc3dd n'a pas cette contrainte).
+    ap = acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(src), "raw", "S-512b")
+    assert ap.id
+
+
 def test_approbateur_doit_differer(workspace, fat16):
     ap = acquisition.request(workspace.db, workspace.actor("expert"), CASE, str(fat16[0]), "ewf", "S-1")
     with pytest.raises(ValidationError, match="autre personne"):
@@ -418,6 +431,10 @@ def test_acquisition_e01(workspace, fat16, tmp_path):
     # Les empreintes de la source inscrites par ewfacquire concordent avec un calcul indépendant.
     src = acquire.source_digests(raw)
     assert acq.acquired_md5 == src.md5 and acq.acquired_sha1 == src.sha1
+    # Vérification par relecture du contenu : le conteneur E01 restitue exactement la source.
+    from argus.forensics.image import ewf_content_digests
+
+    assert ewf_content_digests(acq.out_path) == (src.size, src.sha256)
     # La preuve est inscrite, au format E01, et son empreinte correspond au conteneur sur disque.
     ev = workspace.db.get(Evidence, acq.evidence_id)
     assert ev is not None and ev.label == "E-01" and ev.format == "ewf" and ev.seal_number == "S-700"

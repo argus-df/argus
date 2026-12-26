@@ -34,7 +34,7 @@ from argus.core.hashing import hash_files
 from argus.core.models import Acquisition, Approval, Case, Evidence
 from argus.core.operations import operation
 from argus.forensics import acquire
-from argus.forensics.image import ewf_stored_hashes
+from argus.forensics.image import ewf_content_digests, ewf_stored_hashes
 from argus.services.cases import find_case
 
 VALID_FORMATS = {"ewf", "raw"}
@@ -122,6 +122,14 @@ def request(
             raise ValidationError("Le numéro de scellé est obligatoire.")
         # Type et lisibilité de la source contrôlés dès la demande, avant de mobiliser l'approbateur.
         _check_source(Path(source))
+        if fmt == "ewf":
+            st = Path(source).stat()
+            if stat.S_ISREG(st.st_mode) and st.st_size % 512 != 0:
+                raise ValidationError(
+                    f"Le format E01 n'enregistre que des blocs de 512 octets : cette source fait {st.st_size} "
+                    "octets (non multiple de 512) et ewfacquire en tronquerait la fin. Utilisez le format RAW "
+                    "(« --format raw »)."
+                )
         approval = Approval(
             case_id=case.id,
             action="acquisition",
@@ -204,7 +212,11 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
             stored = ewf_stored_hashes(res.out_path)
             acq.acquired_md5 = (stored.get("md5") or "").lower() or None
             acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
-            verify_ok = acq.acquired_md5 == src.md5 and acq.acquired_sha1 == src.sha1
+            # Vérification réelle : relire le CONTENU du conteneur et comparer taille + SHA-256 à la
+            # source. ewfacquire inscrit l'empreinte de la source même s'il tronque la fin d'un fichier
+            # non multiple de 512 ; se fier à l'empreinte inscrite masquerait la perte.
+            media_size, media_sha256 = ewf_content_digests(res.out_path)
+            verify_ok = media_size == src.size and media_sha256 == src.sha256
         else:  # raw
             res = acquire.acquire_raw(source, dest / f"{base}.raw")
             acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1
