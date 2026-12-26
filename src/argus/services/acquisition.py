@@ -74,19 +74,30 @@ def _check_source(source: Path) -> None:
         ) from None
 
 
-def _restreindre_acces(dest: Path, segments: list[Path]) -> None:
-    """Durcit les droits de l'image produite : dossier en 0700, fichiers en lecture seule (0400).
+def _restreindre_acces(dest: Path, segments: list[Path], *, dossier_cree: bool) -> list[str]:
+    """Durcit les droits de l'image produite et renvoie les avertissements éventuels.
 
-    Une image forensique ne doit pas rester lisible par le groupe ou les autres, surtout dans un
-    dossier choisi avec « --vers ». Jamais fatal (la preuve est déjà inscrite) ; sous Windows les
-    modes POSIX sont approximatifs, le durcissement réel vaut sous Linux/Kali.
+    Chaque image passe en lecture seule (0400), traitée séparément : un échec est signalé
+    (l'image peut rester lisible par d'autres) plutôt qu'avalé en silence. Le dossier passe en
+    0700 seulement s'il a été créé par ARGUS — on ne modifie pas les droits d'un dossier
+    existant choisi avec « --vers ». Jamais fatal (la preuve est déjà inscrite) ; sous Windows
+    les modes POSIX restent approximatifs.
     """
-    try:
-        os.chmod(dest, 0o700)
-        for seg in segments:
+    avertissements: list[str] = []
+    for seg in segments:
+        try:
             os.chmod(seg, 0o400)
-    except OSError:
-        pass
+        except OSError as exc:
+            avertissements.append(
+                f"droits non appliqués sur {seg.name} ({exc.strerror or exc}) : "
+                "l'image peut rester lisible par d'autres."
+            )
+    if dossier_cree:
+        try:
+            os.chmod(dest, 0o700)
+        except OSError:
+            pass  # dossier créé par ARGUS : échec improbable, non bloquant
+    return avertissements
 
 
 def request(
@@ -169,6 +180,7 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         seal = p.get("seal_number", "")
         _check_source(source)  # revérifié : la source a pu changer depuis la demande
         dest = Path(dest_dir)
+        dossier_cree = not dest.exists()  # ne durcir les droits que d'un dossier créé par ARGUS
         dest.mkdir(parents=True, exist_ok=True)
         base = f"acq-{_safe(case.number)}-{approval.id}"
         existing = sorted(dest.glob(f"{base}.*"))
@@ -203,23 +215,27 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         db.add(acq)
         db.flush()
 
-        if fmt == "ewf":
-            res = acquire.acquire_ewf(
-                source, dest / base, case_number=case.number,
-                description=p.get("description", "") or seal, label=label, examiner=actor.username,
-                note=f"ARGUS DF {__version__}",
-            )
-            stored = ewf_stored_hashes(res.out_path)
-            acq.acquired_md5 = (stored.get("md5") or "").lower() or None
-            acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
-            # Vérification réelle : relire le CONTENU du conteneur et comparer taille + SHA-256 à la
-            # source. ewfacquire inscrit l'empreinte de la source même s'il tronque la fin d'un fichier
-            # non multiple de 512 ; se fier à l'empreinte inscrite masquerait la perte.
-            media_size, media_sha256 = ewf_content_digests(res.out_path)
-            verify_ok = media_size == src.size and media_sha256 == src.sha256
-        else:  # raw
-            res = acquire.acquire_raw(source, dest / f"{base}.raw")
-            acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1
+        ancien_umask = os.umask(0o077)  # l'image provisoire est créée en 0600 pendant la copie, pas 0664
+        try:
+            if fmt == "ewf":
+                res = acquire.acquire_ewf(
+                    source, dest / base, case_number=case.number,
+                    description=p.get("description", "") or seal, label=label, examiner=actor.username,
+                    note=f"ARGUS DF {__version__}",
+                )
+                stored = ewf_stored_hashes(res.out_path)
+                acq.acquired_md5 = (stored.get("md5") or "").lower() or None
+                acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
+                # Vérification réelle : relire le CONTENU du conteneur et comparer taille + SHA-256 à la
+                # source. ewfacquire inscrit l'empreinte de la source même s'il tronque la fin d'un fichier
+                # non multiple de 512 ; se fier à l'empreinte inscrite masquerait la perte.
+                media_size, media_sha256 = ewf_content_digests(res.out_path)
+                verify_ok = media_size == src.size and media_sha256 == src.sha256
+            else:  # raw
+                res = acquire.acquire_raw(source, dest / f"{base}.raw")
+                acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1
+        finally:
+            os.umask(ancien_umask)
 
         digests = hash_files(res.segments)
         acq.out_path = str(res.out_path)
@@ -229,7 +245,9 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         if fmt == "raw":
             verify_ok = digests.sha256 == src.sha256  # RAW = source octet pour octet
         acq.verify_status = "ok" if verify_ok else "discordance"
-        _restreindre_acces(dest, res.segments)  # image en lecture seule, dossier 0700
+        avert = _restreindre_acces(dest, res.segments, dossier_cree=dossier_cree)
+        if avert:
+            acq.errors = json.dumps(avert, ensure_ascii=False)
 
         evidence = Evidence(
             case_id=case.id, label=label, seal_number=seal, description=p.get("description", ""),

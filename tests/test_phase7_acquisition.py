@@ -159,8 +159,8 @@ def test_acquire_ewf_nettoie_tous_les_segments_en_cas_d_echec(monkeypatch, tmp_p
 
 
 @pytest.mark.skipif(os.name != "posix", reason="modes POSIX (chmod) non significatifs sous Windows")
-def test_restreindre_acces_protege_dossier_et_images(tmp_path):
-    """Dossier d'acquisition en 0700, image en lecture seule (0400)."""
+def test_restreindre_acces_dossier_cree_en_0700_images_en_0400(tmp_path):
+    """Dossier créé par ARGUS : 0700 ; image : lecture seule (0400)."""
     import stat as stat_mod
 
     from argus.services.acquisition import _restreindre_acces
@@ -169,9 +169,41 @@ def test_restreindre_acces_protege_dossier_et_images(tmp_path):
     dest.mkdir()
     img = dest / "acq-CASE-1.raw"
     img.write_bytes(b"image")
-    _restreindre_acces(dest, [img])
+    assert _restreindre_acces(dest, [img], dossier_cree=True) == []
     assert stat_mod.S_IMODE(dest.stat().st_mode) == 0o700
     assert stat_mod.S_IMODE(img.stat().st_mode) == 0o400
+
+
+@pytest.mark.skipif(os.name != "posix", reason="modes POSIX (chmod) non significatifs sous Windows")
+def test_restreindre_acces_ne_touche_pas_un_dossier_existant(tmp_path):
+    """Dossier « --vers » existant (non créé par ARGUS) : ses droits ne sont pas modifiés."""
+    import stat as stat_mod
+
+    from argus.services.acquisition import _restreindre_acces
+
+    dest = tmp_path / "partage"
+    dest.mkdir()
+    os.chmod(dest, 0o755)  # fixer le mode malgré l'umask du test
+    img = dest / "acq-CASE-1.raw"
+    img.write_bytes(b"image")
+    assert _restreindre_acces(dest, [img], dossier_cree=False) == []
+    assert stat_mod.S_IMODE(dest.stat().st_mode) == 0o755  # inchangé
+    assert stat_mod.S_IMODE(img.stat().st_mode) == 0o400  # image tout de même protégée
+
+
+def test_restreindre_acces_avertit_si_image_non_protegee(monkeypatch, tmp_path):
+    """Si le chmod d'une image échoue, un avertissement est renvoyé (pas avalé en silence)."""
+    from argus.services import acquisition as acq_service
+
+    img = tmp_path / "acq-CASE-1.raw"
+    img.write_bytes(b"image")
+
+    def chmod_refuse(path, mode):
+        raise PermissionError("Operation not permitted")
+
+    monkeypatch.setattr(acq_service.os, "chmod", chmod_refuse)
+    avert = acq_service._restreindre_acces(tmp_path, [img], dossier_cree=False)
+    assert len(avert) == 1 and "acq-CASE-1.raw" in avert[0]
 
 
 # --- Garde-fous (sans outil) -------------------------------------------------------
@@ -461,11 +493,11 @@ def test_acquisition_raw(workspace, fat16, tmp_path):
     last = audit.last_entry(workspace.db)
     assert (last.action, last.outcome) == ("acquisition.run", "ok")
     assert json.loads(last.params)["tool"] == "dc3dd"
-    # Droits durcis : image en lecture seule, dossier d'acquisition en 0700 (POSIX).
+    # Droits durcis : image en lecture seule (POSIX). Le dossier n'est pas créé par ARGUS ici
+    # (tmp_path préexiste), donc ses droits ne sont pas touchés — cf. tests dédiés de _restreindre_acces.
     import stat as stat_mod
 
     assert stat_mod.S_IMODE(Path(acq.out_path).stat().st_mode) == 0o400
-    assert stat_mod.S_IMODE(tmp_path.stat().st_mode) == 0o700
 
 
 @needs_ewfacquire

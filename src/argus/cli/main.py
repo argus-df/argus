@@ -972,6 +972,8 @@ def acquisition_run(
             "  Support       : [yellow]modèle, n° de série et état SMART non relevés[/yellow] "
             "(hdparm/smartctl indisponibles ou accès en lecture seule)."
         )
+    for avert in json.loads(getattr(acq, "errors", "") or "[]"):
+        console.print(f"  [yellow]Droits : {escape(avert)}[/yellow]")
     if not conforme:
         raise typer.Exit(IntegrityFailure.exit_code)
 
