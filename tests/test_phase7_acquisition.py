@@ -325,6 +325,39 @@ def test_evidence_label_pointe_vers_la_preuve(workspace, fat16):
     assert acquisition.evidence_label(ws.db, acq) is None
 
 
+def _preuve_liee_a_une_acquisition(ws, raw, verify_status):
+    """Inscrit une preuve (depuis le fichier `raw`) et lui lie une acquisition au statut donné."""
+    ev = evidence.add_evidence(ws.db, ws.actor("expert"), CASE, raw, f"S-{verify_status}")
+    ap = acquisition.request(ws.db, ws.actor("expert"), CASE, str(raw), "raw", f"S-{verify_status}-2")
+    acq = Acquisition(
+        case_id=cases.find_case(ws.db, CASE).id, approval_id=ap.id, actor_id=ws.actor("expert").user_id,
+        started_at=clock.now_iso(), status="terminee", source=str(raw), source_kind="fichier",
+        fmt="raw", argus_version="test", verify_status=verify_status, evidence_id=ev.id,
+    )
+    ws.db.add(acq)
+    ws.db.flush()
+    return ev
+
+
+def test_verify_signale_une_acquisition_d_origine_non_conforme(workspace, fat16):
+    """Preuve issue d'une discordance source/image : « intacte » (inchangée) mais signalée non conforme."""
+    ws, (raw, _) = workspace, fat16
+    ev = _preuve_liee_a_une_acquisition(ws, raw, "discordance")
+    res = evidence.verify_evidence(ws.db, ws.actor("expert"), CASE, ev.label)
+    assert len(res) == 1
+    assert res[0].status == "intacte"  # le fichier n'a pas changé depuis l'acquisition
+    assert res[0].source_discordante is True  # ...mais il ne reflète pas fidèlement la source
+    last = audit.last_entry(ws.db)
+    assert last.action == "evidence.verify" and "NON CONFORME" in last.detail
+
+
+def test_verify_ne_signale_rien_pour_une_acquisition_conforme(workspace, fat16):
+    ws, (raw, _) = workspace, fat16
+    ev = _preuve_liee_a_une_acquisition(ws, raw, "ok")
+    res = evidence.verify_evidence(ws.db, ws.actor("expert"), CASE, ev.label)
+    assert res[0].status == "intacte" and res[0].source_discordante is False
+
+
 # --- Acquisition réelle (ewfacquire / dc3dd) ---------------------------------------
 
 

@@ -509,6 +509,11 @@ def evidence_verify(number: str, label: Annotated[str | None, typer.Argument()] 
             if not r.ok and r.actual_sha256:
                 console.print(f"  attendu SHA-256 : {r.expected_sha256}")
                 console.print(f"  obtenu  SHA-256 : {r.actual_sha256}")
+            if r.source_discordante:
+                console.print(
+                    "  [yellow]Attention : acquisition d'origine NON CONFORME à la source (discordance). "
+                    "L'image est intègre depuis son acquisition, mais ne reflète pas fidèlement la source.[/yellow]"
+                )
     if not all(r.ok for r in results):
         raise typer.Exit(IntegrityFailure.exit_code)
 
