@@ -170,6 +170,9 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
                 f"Acquisition refusée : des fichiers « {base}.* » existent déjà dans {dest} ({noms}). "
                 "ARGUS n'écrase jamais une image : choisissez un autre dossier (« --vers ») ou retirez ces fichiers."
             )
+        # Outil requis vérifié ici, avant la lecture complète de la source (longue sur un gros disque) :
+        # une absence d'outil échoue vite, pas après des heures de lecture.
+        acquire.require_tool(acquire.tool_for(fmt))
 
         kind = acquire.classify_source(source)
         dev = acquire.device_state(source)

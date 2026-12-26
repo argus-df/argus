@@ -39,6 +39,14 @@ def require_tool(name: str) -> None:
         raise AcquireError(f"Outil requis introuvable : {name}. Installez-le (paquet Debian/Kali).")
 
 
+TOOL_FOR_FORMAT = {"ewf": "ewfacquire", "raw": "dc3dd"}
+
+
+def tool_for(fmt: str) -> str:
+    """Outil d'acquisition requis pour un format (« ewf » → ewfacquire, « raw » → dc3dd)."""
+    return TOOL_FOR_FORMAT[fmt]
+
+
 def tool_version(name: str) -> str:
     """Première ligne de la bannière de version, en meilleur effort."""
     for flag in ("-V", "--version"):

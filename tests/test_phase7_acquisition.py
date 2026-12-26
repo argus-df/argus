@@ -260,6 +260,20 @@ def test_run_refuse_source_disparue(workspace, fat16, tmp_path):
         acquisition.run(workspace.db, workspace.actor("expert"), ap.id, tmp_path / "sortie")
 
 
+def test_run_verifie_l_outil_avant_de_lire_la_source(workspace, fat16, tmp_path, monkeypatch):
+    """Outil manquant : run échoue vite (AcquireError), AVANT la lecture complète de la source."""
+    ws, (raw, _) = workspace, fat16
+    ap = _approved(ws, raw, "raw", scelle="S-outil")
+    monkeypatch.setattr(acquire, "tool_available", lambda name: False)
+
+    def _interdit(*a, **k):
+        raise AssertionError("la source a été lue avant la vérification de l'outil")
+
+    monkeypatch.setattr(acquire, "source_digests", _interdit)
+    with pytest.raises(acquire.AcquireError, match="introuvable"):
+        acquisition.run(ws.db, ws.actor("expert"), ap.id, tmp_path / "sortie")
+
+
 # --- Interface CLI (sans outil) ----------------------------------------------------
 
 
