@@ -60,6 +60,98 @@ def test_source_digests_et_etat_sur_fichier(fat16):
     assert etat.model is None and etat.serial is None and etat.smart is None
 
 
+# --- Nom provisoire et nettoyage d'une acquisition interrompue (sans outil) --------
+
+
+def _faux_outil_present(monkeypatch):
+    """Fait croire aux fonctions d'acquisition que l'outil est installé."""
+    monkeypatch.setattr(acquire, "tool_available", lambda name: True)
+
+
+def test_acquire_raw_renomme_le_partiel_au_succes(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    _faux_outil_present(monkeypatch)
+    monkeypatch.setattr(acquire, "tool_version", lambda name: "7.2.646")
+
+    def faux_run(cmd, **k):
+        of = next(a.split("=", 1)[1] for a in cmd if a.startswith("of="))
+        assert of.endswith(".partiel")  # dc3dd écrit d'abord sous le nom provisoire
+        Path(of).write_bytes(b"image brute")
+        return SimpleNamespace(returncode=0, stdout="", stderr="dc3dd 7.2.646")
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    cible = tmp_path / "acq-CASE-1.raw"
+    res = acquire.acquire_raw(tmp_path / "src.raw", cible)
+    assert cible.read_bytes() == b"image brute"
+    assert not (tmp_path / "acq-CASE-1.raw.partiel").exists()  # renommé, pas laissé en « .partiel »
+    assert res.out_path == cible and res.segments == [cible] and res.tool == "dc3dd"
+
+
+def test_acquire_raw_nettoie_le_partiel_en_cas_d_echec(monkeypatch, tmp_path):
+    """dc3dd s'arrête (plus d'espace) : le fichier partiel est supprimé et rien ne bloque une relance."""
+    from types import SimpleNamespace
+
+    _faux_outil_present(monkeypatch)
+
+    def faux_run(cmd, **k):
+        of = next(a.split("=", 1)[1] for a in cmd if a.startswith("of="))
+        Path(of).write_bytes(b"partiel")
+        return SimpleNamespace(returncode=1, stdout="", stderr="dc3dd: No space left on device")
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    cible = tmp_path / "acq-CASE-1.raw"
+    with pytest.raises(acquire.AcquireError, match="dc3dd a échoué"):
+        acquire.acquire_raw(tmp_path / "src.raw", cible)
+    assert not cible.exists() and not (tmp_path / "acq-CASE-1.raw.partiel").exists()
+
+
+def test_acquire_ewf_renomme_les_segments_au_succes(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    _faux_outil_present(monkeypatch)
+    monkeypatch.setattr(acquire, "tool_version", lambda name: "20140816")
+
+    def faux_run(cmd, **k):
+        base = cmd[cmd.index("-t") + 1]
+        assert base.endswith(".partiel")
+        Path(f"{base}.E01").write_bytes(b"seg1")
+        Path(f"{base}.E02").write_bytes(b"seg2")
+        return SimpleNamespace(returncode=0, stdout="ewfacquire 20140816", stderr="")
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    base = tmp_path / "acq-CASE-1"
+    res = acquire.acquire_ewf(
+        tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
+    )
+    assert (tmp_path / "acq-CASE-1.E01").read_bytes() == b"seg1"
+    assert (tmp_path / "acq-CASE-1.E02").read_bytes() == b"seg2"
+    assert not (tmp_path / "acq-CASE-1.partiel.E01").exists()
+    assert res.out_path == tmp_path / "acq-CASE-1.E01"
+    assert res.segments == [tmp_path / "acq-CASE-1.E01", tmp_path / "acq-CASE-1.E02"]
+    assert res.tool == "ewfacquire" and res.tool_version == "20140816"
+
+
+def test_acquire_ewf_nettoie_les_segments_en_cas_d_echec(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    _faux_outil_present(monkeypatch)
+
+    def faux_run(cmd, **k):
+        base = cmd[cmd.index("-t") + 1]
+        Path(f"{base}.E01").write_bytes(b"segment partiel")
+        return SimpleNamespace(returncode=1, stdout="", stderr="ewfacquire: write error")
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    base = tmp_path / "acq-CASE-1"
+    with pytest.raises(acquire.AcquireError, match="ewfacquire a échoué"):
+        acquire.acquire_ewf(
+            tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
+        )
+    assert not (tmp_path / "acq-CASE-1.E01").exists()
+    assert not (tmp_path / "acq-CASE-1.partiel.E01").exists()
+
+
 # --- Garde-fous (sans outil) -------------------------------------------------------
 
 

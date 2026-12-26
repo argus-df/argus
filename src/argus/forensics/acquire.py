@@ -64,6 +64,15 @@ def _version_only(tool: str, banner: str) -> str:
     return text or "inconnue"
 
 
+def _supprimer(paths) -> None:
+    """Supprime les fichiers créés par une acquisition échouée (meilleur effort, jamais fatal)."""
+    for p in paths:
+        try:
+            Path(p).unlink()
+        except OSError:
+            pass
+
+
 def classify_source(path: Path) -> str:
     """« bloc » pour un périphérique bloc, « fichier » sinon."""
     try:
@@ -175,11 +184,12 @@ def acquire_ewf(
     vérifier. `target_base` est le chemin sans suffixe ; ewfacquire ajoute « .E01 ».
     """
     require_tool("ewfacquire")
-    import pyewf  # local : dépendance lourde, utilisée seulement ici
-
+    # Écriture sous une base provisoire « .partiel » : le nom définitif n'apparaît qu'au succès,
+    # et une acquisition interrompue ne laisse jamais de segment portant le nom d'une image finie.
+    partiel = target_base.with_name(target_base.name + ".partiel")
     cmd = [
         "ewfacquire", "-u", "-q",
-        "-t", str(target_base),
+        "-t", str(partiel),
         "-c", compression,
         "-f", "encase6",
         "-d", "sha1",
@@ -193,24 +203,39 @@ def acquire_ewf(
         str(source),
     ]
     run = subprocess.run(cmd, capture_output=True, text=True)
+    produits = sorted(partiel.parent.glob(f"{partiel.name}.E*"))  # segments de CETTE exécution
     if run.returncode != 0:
+        _supprimer(produits)
         raise AcquireError(f"ewfacquire a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
+    if not Path(f"{partiel}.E01").is_file():
+        _supprimer(produits)
+        raise AcquireError(f"ewfacquire n'a pas produit {target_base.name}.E01.")
+    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition réussie.
+    segments = []
+    for p in produits:
+        final = p.with_name(p.name.replace(partiel.name, target_base.name, 1))
+        p.replace(final)
+        segments.append(final)
     first = Path(f"{target_base}.E01")
-    if not first.is_file():
-        raise AcquireError(f"ewfacquire n'a pas produit {first.name}.")
-    segments = [Path(p) for p in pyewf.glob(str(first))]
     return AcquireResult(first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")), (run.stdout or run.stderr))
 
 
 def acquire_raw(source: Path, target: Path) -> AcquireResult:
-    """Acquiert `source` en image RAW avec dc3dd (copie identique, empreintes au vol)."""
+    """Acquiert `source` en image RAW avec dc3dd (copie identique, empreintes au vol).
+
+    Écrit sous un nom provisoire « .partiel » renommé seulement après succès ; en cas
+    d'échec, ARGUS supprime ce seul fichier (une relance n'est pas bloquée par un reste).
+    """
     require_tool("dc3dd")
-    cmd = ["dc3dd", f"if={source}", f"of={target}", "hash=md5", "hash=sha1", "hash=sha256"]
+    partiel = target.with_name(target.name + ".partiel")
+    cmd = ["dc3dd", f"if={source}", f"of={partiel}", "hash=md5", "hash=sha1", "hash=sha256"]
     run = subprocess.run(cmd, capture_output=True, text=True)
     if run.returncode != 0:
+        _supprimer([partiel])
         raise AcquireError(f"dc3dd a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
-    if not target.is_file():
+    if not partiel.is_file():
         raise AcquireError(f"dc3dd n'a pas produit {target.name}.")
+    partiel.replace(target)
     # dc3dd écrit sa bannière (version comprise) et son journal sur la sortie d'erreur.
     banner = (run.stderr or run.stdout).strip()
     version = next((ln.strip() for ln in banner.splitlines() if ln.lower().startswith("dc3dd")), tool_version("dc3dd"))
