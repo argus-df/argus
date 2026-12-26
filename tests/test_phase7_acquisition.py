@@ -10,6 +10,7 @@ ignorés là où les outils manquent, et joués en intégration continue.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 
 import pytest
@@ -150,6 +151,22 @@ def test_acquire_ewf_nettoie_les_segments_en_cas_d_echec(monkeypatch, tmp_path):
         )
     assert not (tmp_path / "acq-CASE-1.E01").exists()
     assert not (tmp_path / "acq-CASE-1.partiel.E01").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="modes POSIX (chmod) non significatifs sous Windows")
+def test_restreindre_acces_protege_dossier_et_images(tmp_path):
+    """Dossier d'acquisition en 0700, image en lecture seule (0400)."""
+    import stat as stat_mod
+
+    from argus.services.acquisition import _restreindre_acces
+
+    dest = tmp_path / "acquisitions"
+    dest.mkdir()
+    img = dest / "acq-CASE-1.raw"
+    img.write_bytes(b"image")
+    _restreindre_acces(dest, [img])
+    assert stat_mod.S_IMODE(dest.stat().st_mode) == 0o700
+    assert stat_mod.S_IMODE(img.stat().st_mode) == 0o400
 
 
 # --- Garde-fous (sans outil) -------------------------------------------------------
@@ -408,6 +425,11 @@ def test_acquisition_raw(workspace, fat16, tmp_path):
     last = audit.last_entry(workspace.db)
     assert (last.action, last.outcome) == ("acquisition.run", "ok")
     assert json.loads(last.params)["tool"] == "dc3dd"
+    # Droits durcis : image en lecture seule, dossier d'acquisition en 0700 (POSIX).
+    import stat as stat_mod
+
+    assert stat_mod.S_IMODE(Path(acq.out_path).stat().st_mode) == 0o400
+    assert stat_mod.S_IMODE(tmp_path.stat().st_mode) == 0o700
 
 
 @needs_ewfacquire

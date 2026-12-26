@@ -18,6 +18,7 @@ ewfacquire = empreintes de la source) puis **inscrite comme preuve** du dossier.
 from __future__ import annotations
 
 import json
+import os
 import re
 import stat
 from pathlib import Path
@@ -71,6 +72,21 @@ def _check_source(source: Path) -> None:
         raise ValidationError(
             f"Source illisible : {source} ({exc.strerror or exc}). Vérifiez les droits d'accès."
         ) from None
+
+
+def _restreindre_acces(dest: Path, segments: list[Path]) -> None:
+    """Durcit les droits de l'image produite : dossier en 0700, fichiers en lecture seule (0400).
+
+    Une image forensique ne doit pas rester lisible par le groupe ou les autres, surtout dans un
+    dossier choisi avec « --vers ». Jamais fatal (la preuve est déjà inscrite) ; sous Windows les
+    modes POSIX sont approximatifs, le durcissement réel vaut sous Linux/Kali.
+    """
+    try:
+        os.chmod(dest, 0o700)
+        for seg in segments:
+            os.chmod(seg, 0o400)
+    except OSError:
+        pass
 
 
 def request(
@@ -198,6 +214,7 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         if fmt == "raw":
             verify_ok = digests.sha256 == src.sha256  # RAW = source octet pour octet
         acq.verify_status = "ok" if verify_ok else "discordance"
+        _restreindre_acces(dest, res.segments)  # image en lecture seule, dossier 0700
 
         evidence = Evidence(
             case_id=case.id, label=label, seal_number=seal, description=p.get("description", ""),
