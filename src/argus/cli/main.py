@@ -509,6 +509,11 @@ def evidence_verify(number: str, label: Annotated[str | None, typer.Argument()] 
             if not r.ok and r.actual_sha256:
                 console.print(f"  attendu SHA-256 : {r.expected_sha256}")
                 console.print(f"  obtenu  SHA-256 : {r.actual_sha256}")
+            if r.source_discordante:
+                console.print(
+                    "  [yellow]Attention : acquisition d'origine NON CONFORME à la source (discordance). "
+                    "L'image est intègre depuis son acquisition, mais ne reflète pas fidèlement la source.[/yellow]"
+                )
     if not all(r.ok for r in results):
         raise typer.Exit(IntegrityFailure.exit_code)
 
@@ -942,7 +947,14 @@ def acquisition_run(
     dest = vers or (paths().home / "acquisitions")
     with open_db() as db:
         acq = acquisition_service.run(db, current_actor(db), approval_id, dest)
-    console.print(f"[green]Acquisition n° {acq.id} terminée[/green] ({acq.fmt}) — preuve inscrite dans le dossier.")
+    conforme = acq.verify_status == "ok"
+    if conforme:
+        console.print(f"[green]Acquisition n° {acq.id} terminée[/green] ({acq.fmt}) — preuve inscrite dans le dossier.")
+    else:
+        console.print(
+            f"[red]Acquisition n° {acq.id} NON CONFORME[/red] ({acq.fmt}) : la source et l'image ne concordent "
+            "pas. La preuve est inscrite et le journal en garde la trace."
+        )
     console.print(f"  Source        : {escape(acq.source)}")
     console.print(f"  Image         : {escape(acq.out_path or '-')}")
     console.print(f"  Outil         : {escape((acq.tool + ' ' + acq.tool_version).strip())}")
@@ -955,6 +967,15 @@ def acquisition_run(
         console.print(f"  Bloqueur déclaré : {escape(acq.write_blocker)}")
     if acq.device_model or acq.device_serial:
         console.print(f"  Support       : {escape(acq.device_model or '?')} / n° {escape(acq.device_serial or '?')}")
+    elif acq.source_kind == "bloc":
+        console.print(
+            "  Support       : [yellow]modèle, n° de série et état SMART non relevés[/yellow] "
+            "(hdparm/smartctl indisponibles ou accès en lecture seule)."
+        )
+    for avert in json.loads(getattr(acq, "errors", "") or "[]"):
+        console.print(f"  [yellow]Droits : {escape(avert)}[/yellow]")
+    if not conforme:
+        raise typer.Exit(IntegrityFailure.exit_code)
 
 
 def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
@@ -962,7 +983,10 @@ def _acq_dict(a, preuve: str | None = None) -> dict[str, Any]:
         "id": a.id, "format": a.fmt, "statut": a.status, "verification": a.verify_status,
         "source": a.source, "source_type": a.source_kind, "image": a.out_path,
         "outil": (a.tool + " " + a.tool_version).strip(), "sha256": a.sha256,
-        "sha256_source_inscrit": a.acquired_sha1, "bloqueur": a.write_blocker,
+        "md5_source": a.source_md5, "sha1_source": a.source_sha1, "sha256_source": a.source_sha256,
+        # Empreintes inscrites DANS le conteneur par ewfacquire : propres à l'E01, nulles pour un RAW.
+        "empreintes_e01_inscrites": ({"md5": a.acquired_md5, "sha1": a.acquired_sha1} if a.fmt == "ewf" else None),
+        "bloqueur": a.write_blocker,
         "support": {"modele": a.device_model, "serie": a.device_serial, "taille": a.device_size},
         "evidence_id": a.evidence_id, "preuve": preuve, "cree_le": a.started_at, "termine_le": a.finished_at,
     }
@@ -1016,6 +1040,8 @@ def acquisition_show(number: str, as_json: JsonOpt = False) -> None:
         s = a["support"]
         if s["modele"] or s["serie"]:
             console.print(f"  Support : {escape(s['modele'] or '?')} / n° {escape(s['serie'] or '?')}")
+        elif a["source_type"] == "bloc":
+            console.print("  Support : [yellow]modèle, n° de série et état SMART non relevés[/yellow] (droits insuffisants).")
     if not data:
         console.print(f"Aucune acquisition dans le dossier {number}.")
 
