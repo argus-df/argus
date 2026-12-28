@@ -116,6 +116,8 @@ def test_acquire_ewf_renomme_tous_les_segments_au_succes(monkeypatch, tmp_path):
 
     _faux_outil_present(monkeypatch)
     monkeypatch.setattr(acquire, "tool_version", lambda name: "20140816")
+    # Le conteneur factice n'est pas un vrai E01 : on simule la relecture pyewf (relisible → succès).
+    monkeypatch.setattr(acquire, "ewf_content_digests", lambda path: (4096, "d" * 64))
 
     def faux_run(cmd, **k):
         base = cmd[cmd.index("-t") + 1]
@@ -135,6 +137,35 @@ def test_acquire_ewf_renomme_tous_les_segments_au_succes(monkeypatch, tmp_path):
     assert res.out_path == tmp_path / "acq-CASE-1.E01"
     assert res.segments == [tmp_path / f"acq-CASE-1.{ext}" for ext in _SEGMENTS_EWF]
     assert res.tool == "ewfacquire" and res.tool_version == "20140816"
+    assert res.content_size == 4096 and res.content_sha256 == "d" * 64  # empreintes du contenu relu
+
+
+def test_acquire_ewf_e01_illisible_nettoie_et_leve_une_erreur(monkeypatch, tmp_path):
+    """ewfacquire sort en code 0 mais produit un E01 invalide : erreur métier (pas de trace Python),
+    fichiers de l'exécution nettoyés, nom définitif jamais posé (la relance n'est pas bloquée)."""
+    from types import SimpleNamespace
+
+    _faux_outil_present(monkeypatch)
+    monkeypatch.setattr(acquire, "tool_version", lambda name: "20140816")
+
+    def faux_run(cmd, **k):
+        base = cmd[cmd.index("-t") + 1]
+        for ext in _SEGMENTS_EWF:
+            Path(f"{base}.{ext}").write_bytes(b"conteneur invalide")
+        return SimpleNamespace(returncode=0, stdout="ewfacquire 20140816", stderr="")
+
+    def relecture_echoue(path):
+        raise OSError("pyewf: unable to open handle")
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    monkeypatch.setattr(acquire, "ewf_content_digests", relecture_echoue)
+    base = tmp_path / "acq-CASE-1"
+    with pytest.raises(acquire.AcquireError, match="illisible"):
+        acquire.acquire_ewf(
+            tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
+        )
+    assert not list(tmp_path.glob("acq-CASE-1.partiel.*"))  # segments de l'exécution nettoyés
+    assert not (tmp_path / "acq-CASE-1.E01").exists()  # aucun nom définitif posé
 
 
 def test_acquire_ewf_nettoie_tous_les_segments_en_cas_d_echec(monkeypatch, tmp_path):

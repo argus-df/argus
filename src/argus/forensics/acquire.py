@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from argus.core.errors import ArgusError
+from argus.forensics.image import ewf_content_digests
 
 CHUNK = 4 * 1024 * 1024
 
@@ -172,6 +173,8 @@ class AcquireResult:
     tool: str
     tool_version: str
     log: str
+    content_size: int | None = None  # E01 : taille du contenu relu (RAW : None, vérifié par SHA-256)
+    content_sha256: str | None = None  # E01 : SHA-256 du contenu relu avant renommage définitif
 
 
 def acquire_ewf(
@@ -225,14 +228,30 @@ def acquire_ewf(
     if not Path(f"{partiel}.E01").is_file():
         _supprimer(produits)
         raise AcquireError(f"ewfacquire n'a pas produit {target_base.name}.E01.")
-    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition réussie.
+    # Relire le CONTENU du conteneur AVANT de lui donner son nom définitif : ewfacquire peut sortir
+    # en code 0 tout en produisant un E01 invalide. Si pyewf ne peut pas l'ouvrir/le lire, on nettoie
+    # et on lève une erreur métier (jamais une trace Python) — aucun fichier ne garde le nom définitif,
+    # donc la relance n'est pas bloquée par un reste. La taille et le SHA-256 relus servent ensuite à la
+    # vérification (voir services.acquisition), sans relecture supplémentaire.
+    try:
+        content_size, content_sha256 = ewf_content_digests(f"{partiel}.E01")
+    except OSError as exc:
+        _supprimer(produits)
+        raise AcquireError(
+            f"Le conteneur E01 produit est illisible ({exc.strerror or exc}). Acquisition abandonnée ; "
+            "les fichiers de cette exécution ont été supprimés."
+        ) from None
+    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition vérifiée relisible.
     segments = []
     for p in produits:
         final = p.with_name(p.name.replace(partiel.name, target_base.name, 1))
         p.replace(final)
         segments.append(final)
     first = Path(f"{target_base}.E01")
-    return AcquireResult(first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")), (run.stdout or run.stderr))
+    return AcquireResult(
+        first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")),
+        (run.stdout or run.stderr), content_size=content_size, content_sha256=content_sha256,
+    )
 
 
 def acquire_raw(source: Path, target: Path) -> AcquireResult:
