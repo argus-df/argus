@@ -80,10 +80,10 @@ def test_acquisition_refusee_sans_habilitation(workspace):
     assert (last.action, last.outcome) == ("acquisition.request", "refuse")
 
 
-def test_approbateur_doit_etre_habilite(workspace):
+def test_approbateur_doit_etre_habilite(workspace, fat16):
     ws = workspace
-    # Le demandeur est habilité : sa demande passe.
-    ap = acquisition.request(ws.db, ws.actor("expert"), CASE, SOURCE, "ewf", "S-1")
+    # Le demandeur est habilité : sa demande passe (source réelle — la demande contrôle désormais la source).
+    ap = acquisition.request(ws.db, ws.actor("expert"), CASE, str(fat16[0]), "ewf", "S-1")
     # On retire l'habilitation du second expert : il ne peut plus approuver.
     habilitations.revoke(ws.db, ws.actor("admin"), "expert2", "acquisition")
     with pytest.raises(PermissionDenied, match="Habilitation requise"):

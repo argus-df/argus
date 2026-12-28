@@ -14,7 +14,7 @@ from argus.core import clock
 from argus.core.authz import Actor
 from argus.core.errors import NotFound, ValidationError
 from argus.core.hashing import hash_files
-from argus.core.models import Evidence
+from argus.core.models import Acquisition, Evidence
 from argus.core.operations import operation
 from argus.forensics.image import ewf_stored_hashes, is_ewf
 from argus.services.cases import find_case
@@ -96,6 +96,9 @@ class VerifyResult:
     actual_sha256: str | None
     expected_sha512: str
     actual_sha512: str | None
+    # L'acquisition d'origine a-t-elle constaté une discordance source/image ? Une preuve peut être
+    # « intacte » (inchangée depuis son acquisition) tout en ne reflétant pas fidèlement la source.
+    source_discordante: bool = False
 
     @property
     def ok(self) -> bool:
@@ -116,23 +119,32 @@ def verify_evidence(db: Session, actor: Actor | None, number: str, label: str | 
 
     results = []
     for evidence in targets:
+        acq = db.scalar(select(Acquisition).where(Acquisition.evidence_id == evidence.id))
+        source_discordante = acq is not None and acq.verify_status == "discordance"
         with operation(db, actor, "evidence.verify", case=case) as op:
             op.evidence_label = evidence.label
             segments = [Path(p) for p in json.loads(evidence.segments)]
             if not all(p.is_file() for p in segments):
                 evidence.status = "introuvable"
-                result = VerifyResult(evidence.label, "introuvable", evidence.sha256, None, evidence.sha512, None)
+                result = VerifyResult(
+                    evidence.label, "introuvable", evidence.sha256, None, evidence.sha512, None,
+                    source_discordante=source_discordante,
+                )
                 op.outcome, op.detail = "echec", "Fichier de preuve introuvable"
             else:
                 digests = hash_files(segments)
                 match = digests.sha256 == evidence.sha256 and digests.sha512 == evidence.sha512
                 evidence.status = "intacte" if match else "compromise"
                 result = VerifyResult(
-                    evidence.label, evidence.status, evidence.sha256, digests.sha256, evidence.sha512, digests.sha512
+                    evidence.label, evidence.status, evidence.sha256, digests.sha256, evidence.sha512, digests.sha512,
+                    source_discordante=source_discordante,
                 )
                 op.params.update(sha256=digests.sha256, sha512=digests.sha512)
                 op.outcome = "ok" if match else "discordance"
                 op.detail = "Empreintes concordantes" if match else "EMPREINTES DIFFÉRENTES : preuve compromise"
+            if source_discordante:
+                # L'intégrité depuis l'acquisition n'efface pas une non-conformité à la source : on la rappelle.
+                op.detail += " ; acquisition d'origine NON CONFORME à la source (discordance)"
             evidence.last_verified_at = clock.now_iso()
         results.append(result)
     return results

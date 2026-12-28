@@ -435,6 +435,9 @@ class Acquisition(Base):
     tool_version: Mapped[str] = mapped_column(String(64), default="")
     argus_version: Mapped[str] = mapped_column(String(32))
     source_size: Mapped[int] = mapped_column(BigInteger, default=0)
+    source_md5: Mapped[str | None] = mapped_column(String(32), default=None)  # empreintes de la source,
+    source_sha1: Mapped[str | None] = mapped_column(String(40), default=None)  # calculées indépendamment
+    source_sha256: Mapped[str | None] = mapped_column(String(64), default=None)  # par ARGUS en lecture seule
     out_path: Mapped[str | None] = mapped_column(Text, default=None)
     out_segments: Mapped[str] = mapped_column(Text, default="[]")  # liste JSON des fichiers produits
     sha256: Mapped[str | None] = mapped_column(String(64), default=None)  # conteneur produit

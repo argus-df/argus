@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pyewf
@@ -56,3 +57,29 @@ def ewf_stored_hashes(path: str | Path) -> dict[str, str]:
         return {k.lower(): v for k, v in handle.get_hash_values().items()}
     finally:
         handle.close()
+
+
+def ewf_content_digests(path: str | Path) -> tuple[int, str]:
+    """Taille et SHA-256 du CONTENU réel d'un conteneur E01, relu bloc à bloc via pyewf.
+
+    Vérifie une acquisition E01 sans se fier à l'empreinte inscrite par ewfacquire :
+    celui-ci inscrit l'empreinte de la source même lorsqu'il tronque la fin d'un fichier
+    non multiple de 512 octets, de sorte qu'une vérification qui ne lirait que cette
+    empreinte ne détecterait pas la perte. On relit donc le support décodé et on compare
+    taille et empreinte à la source.
+    """
+    handle = pyewf.handle()
+    handle.open(pyewf.glob(str(path)))
+    try:
+        size = handle.get_media_size()
+        sha, lu = hashlib.sha256(), 0
+        handle.seek(0)
+        while lu < size:
+            bloc = handle.read(min(4 * 1024 * 1024, size - lu))
+            if not bloc:
+                break
+            sha.update(bloc)
+            lu += len(bloc)
+    finally:
+        handle.close()
+    return lu, sha.hexdigest()

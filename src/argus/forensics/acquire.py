@@ -21,11 +21,13 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from argus.core.errors import ArgusError
+
 CHUNK = 4 * 1024 * 1024
 
 
-class AcquireError(RuntimeError):
-    """Un outil d'acquisition est absent ou a échoué."""
+class AcquireError(ArgusError):
+    """Un outil d'acquisition est absent ou a échoué (message métier, jamais une trace Python)."""
 
 
 def tool_available(name: str) -> bool:
@@ -35,6 +37,14 @@ def tool_available(name: str) -> bool:
 def require_tool(name: str) -> None:
     if not tool_available(name):
         raise AcquireError(f"Outil requis introuvable : {name}. Installez-le (paquet Debian/Kali).")
+
+
+TOOL_FOR_FORMAT = {"ewf": "ewfacquire", "raw": "dc3dd"}
+
+
+def tool_for(fmt: str) -> str:
+    """Outil d'acquisition requis pour un format (« ewf » → ewfacquire, « raw » → dc3dd)."""
+    return TOOL_FOR_FORMAT[fmt]
 
 
 def tool_version(name: str) -> str:
@@ -48,6 +58,27 @@ def tool_version(name: str) -> str:
         if text:
             return text.splitlines()[0].strip()
     return "inconnue"
+
+
+def _version_only(tool: str, banner: str) -> str:
+    """Numéro de version seul : retire le nom de l'outil répété en tête et une queue « started at … »,
+    pour éviter « dc3dd dc3dd 7.2.646 started at … » (le nom est déjà stocké à part, dans « tool »)."""
+    text = banner.strip()
+    idx = text.lower().find(" started")
+    if idx != -1:
+        text = text[:idx].strip()
+    if text.lower().startswith(tool.lower()):
+        text = text[len(tool):].strip()
+    return text or "inconnue"
+
+
+def _supprimer(paths) -> None:
+    """Supprime les fichiers créés par une acquisition échouée (meilleur effort, jamais fatal)."""
+    for p in paths:
+        try:
+            Path(p).unlink()
+        except OSError:
+            pass
 
 
 def classify_source(path: Path) -> str:
@@ -157,15 +188,18 @@ def acquire_ewf(
 ) -> AcquireResult:
     """Acquiert `source` en conteneur E01 avec ewfacquire (mêmes options que le corpus).
 
-    `-u` : sans interaction ; `-d sha1` : inscrit aussi le SHA-1 ; `-u` relit pour
-    vérifier. `target_base` est le chemin sans suffixe ; ewfacquire ajoute « .E01 ».
+    `-u` : sans interaction (ewfacquire ne relit PAS pour vérifier) ; `-d sha1` : inscrit
+    aussi le SHA-1. La vérification est faite par ARGUS, qui relit le contenu du conteneur
+    produit (voir services.acquisition). `target_base` est le chemin sans suffixe ;
+    ewfacquire ajoute « .E01 ».
     """
     require_tool("ewfacquire")
-    import pyewf  # local : dépendance lourde, utilisée seulement ici
-
+    # Écriture sous une base provisoire « .partiel » : le nom définitif n'apparaît qu'au succès,
+    # et une acquisition interrompue ne laisse jamais de segment portant le nom d'une image finie.
+    partiel = target_base.with_name(target_base.name + ".partiel")
     cmd = [
         "ewfacquire", "-u", "-q",
-        "-t", str(target_base),
+        "-t", str(partiel),
         "-c", compression,
         "-f", "encase6",
         "-d", "sha1",
@@ -179,25 +213,45 @@ def acquire_ewf(
         str(source),
     ]
     run = subprocess.run(cmd, capture_output=True, text=True)
+    # Tous les segments de CETTE exécution, extension de 3 caractères : .E01…EZZ, puis .FAA…FZZ, etc.
+    # (ne pas se limiter à « .E* » — ewfacquire passe à .FAA après .EZZ, soit après 775 segments).
+    produits = sorted(
+        p for p in partiel.parent.glob(f"{partiel.name}.*")
+        if len(p.suffix) == 4 and p.suffix[1:].isalnum()
+    )
     if run.returncode != 0:
+        _supprimer(produits)
         raise AcquireError(f"ewfacquire a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
+    if not Path(f"{partiel}.E01").is_file():
+        _supprimer(produits)
+        raise AcquireError(f"ewfacquire n'a pas produit {target_base.name}.E01.")
+    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition réussie.
+    segments = []
+    for p in produits:
+        final = p.with_name(p.name.replace(partiel.name, target_base.name, 1))
+        p.replace(final)
+        segments.append(final)
     first = Path(f"{target_base}.E01")
-    if not first.is_file():
-        raise AcquireError(f"ewfacquire n'a pas produit {first.name}.")
-    segments = [Path(p) for p in pyewf.glob(str(first))]
-    return AcquireResult(first, segments, "ewfacquire", tool_version("ewfacquire"), (run.stdout or run.stderr))
+    return AcquireResult(first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")), (run.stdout or run.stderr))
 
 
 def acquire_raw(source: Path, target: Path) -> AcquireResult:
-    """Acquiert `source` en image RAW avec dc3dd (copie identique, empreintes au vol)."""
+    """Acquiert `source` en image RAW avec dc3dd (copie identique, empreintes au vol).
+
+    Écrit sous un nom provisoire « .partiel » renommé seulement après succès ; en cas
+    d'échec, ARGUS supprime ce seul fichier (une relance n'est pas bloquée par un reste).
+    """
     require_tool("dc3dd")
-    cmd = ["dc3dd", f"if={source}", f"of={target}", "hash=md5", "hash=sha1", "hash=sha256"]
+    partiel = target.with_name(target.name + ".partiel")
+    cmd = ["dc3dd", f"if={source}", f"of={partiel}", "hash=md5", "hash=sha1", "hash=sha256"]
     run = subprocess.run(cmd, capture_output=True, text=True)
     if run.returncode != 0:
+        _supprimer([partiel])
         raise AcquireError(f"dc3dd a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
-    if not target.is_file():
+    if not partiel.is_file():
         raise AcquireError(f"dc3dd n'a pas produit {target.name}.")
+    partiel.replace(target)
     # dc3dd écrit sa bannière (version comprise) et son journal sur la sortie d'erreur.
     banner = (run.stderr or run.stdout).strip()
     version = next((ln.strip() for ln in banner.splitlines() if ln.lower().startswith("dc3dd")), tool_version("dc3dd"))
-    return AcquireResult(target, [target], "dc3dd", version, banner)
+    return AcquireResult(target, [target], "dc3dd", _version_only("dc3dd", version), banner)
