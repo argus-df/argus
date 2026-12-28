@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from argus.core.errors import ArgusError
+from argus.forensics.image import ewf_content_digests
 
 CHUNK = 4 * 1024 * 1024
 
@@ -101,8 +102,10 @@ class SourceDigests:
 def source_digests(path: Path) -> SourceDigests:
     """Empreintes de la source, calculées en lecture seule et en un seul passage.
 
-    Sert à vérifier l'image produite : pour un RAW, le SHA-256 doit être identique ;
-    pour un E01, les MD5/SHA-1 doivent égaler ceux inscrits par ewfacquire.
+    Sert à vérifier l'image produite : pour un RAW comme pour un E01, la taille et le
+    SHA-256 du contenu doivent être identiques à ceux de la source — l'E01 est relu et
+    décodé (voir `forensics.image.ewf_content_digests`), sans se fier à l'empreinte
+    inscrite par ewfacquire. Les MD5/SHA-1 inscrits dans l'E01 sont aussi journalisés.
     """
     md5, sha1, sha256, sha512, size = (
         hashlib.md5(), hashlib.sha1(), hashlib.sha256(), hashlib.sha512(), 0,
@@ -172,6 +175,8 @@ class AcquireResult:
     tool: str
     tool_version: str
     log: str
+    content_size: int | None = None  # E01 : taille du contenu relu (RAW : None, vérifié par SHA-256)
+    content_sha256: str | None = None  # E01 : SHA-256 du contenu relu avant renommage définitif
 
 
 def acquire_ewf(
@@ -212,7 +217,13 @@ def acquire_ewf(
         "-N", note or "Acquisition ARGUS DF",
         str(source),
     ]
-    run = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True)
+    except KeyboardInterrupt:
+        # Ctrl+C pendant l'acquisition : supprimer les segments partiels de cette exécution avant de
+        # relancer l'interruption, pour ne pas laisser un reste qui bloquerait ou tromperait une relance.
+        _supprimer(sorted(partiel.parent.glob(f"{partiel.name}.*")))
+        raise
     # Tous les segments de CETTE exécution, extension de 3 caractères : .E01…EZZ, puis .FAA…FZZ, etc.
     # (ne pas se limiter à « .E* » — ewfacquire passe à .FAA après .EZZ, soit après 775 segments).
     produits = sorted(
@@ -225,14 +236,30 @@ def acquire_ewf(
     if not Path(f"{partiel}.E01").is_file():
         _supprimer(produits)
         raise AcquireError(f"ewfacquire n'a pas produit {target_base.name}.E01.")
-    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition réussie.
+    # Relire le CONTENU du conteneur AVANT de lui donner son nom définitif : ewfacquire peut sortir
+    # en code 0 tout en produisant un E01 invalide. Si pyewf ne peut pas l'ouvrir/le lire, on nettoie
+    # et on lève une erreur métier (jamais une trace Python) — aucun fichier ne garde le nom définitif,
+    # donc la relance n'est pas bloquée par un reste. La taille et le SHA-256 relus servent ensuite à la
+    # vérification (voir services.acquisition), sans relecture supplémentaire.
+    try:
+        content_size, content_sha256 = ewf_content_digests(f"{partiel}.E01")
+    except OSError as exc:
+        _supprimer(produits)
+        raise AcquireError(
+            f"Le conteneur E01 produit est illisible ({exc.strerror or exc}). Acquisition abandonnée ; "
+            "les fichiers de cette exécution ont été supprimés."
+        ) from None
+    # Renommer chaque segment « …partiel.EXX » → « …EXX » une fois l'acquisition vérifiée relisible.
     segments = []
     for p in produits:
         final = p.with_name(p.name.replace(partiel.name, target_base.name, 1))
         p.replace(final)
         segments.append(final)
     first = Path(f"{target_base}.E01")
-    return AcquireResult(first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")), (run.stdout or run.stderr))
+    return AcquireResult(
+        first, segments, "ewfacquire", _version_only("ewfacquire", tool_version("ewfacquire")),
+        (run.stdout or run.stderr), content_size=content_size, content_sha256=content_sha256,
+    )
 
 
 def acquire_raw(source: Path, target: Path) -> AcquireResult:
@@ -244,7 +271,12 @@ def acquire_raw(source: Path, target: Path) -> AcquireResult:
     require_tool("dc3dd")
     partiel = target.with_name(target.name + ".partiel")
     cmd = ["dc3dd", f"if={source}", f"of={partiel}", "hash=md5", "hash=sha1", "hash=sha256"]
-    run = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True)
+    except KeyboardInterrupt:
+        # Ctrl+C pendant l'acquisition : supprimer le fichier partiel avant de relancer l'interruption.
+        _supprimer([partiel])
+        raise
     if run.returncode != 0:
         _supprimer([partiel])
         raise AcquireError(f"dc3dd a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")

@@ -11,8 +11,9 @@ Premier module qui **crée la preuve d'origine**. Il arrive avec ses garde-fous 
 
 ARGUS **ne garantit pas** le blocage d'écriture matériel : la source est ouverte en
 lecture seule et le bloqueur déclaré par l'opérateur est journalisé. L'image produite
-est revérifiée (RAW : identique octet pour octet ; E01 : empreintes inscrites par
-ewfacquire = empreintes de la source) puis **inscrite comme preuve** du dossier.
+est revérifiée (RAW : identique octet pour octet ; E01 : le contenu du conteneur est
+relu et décodé, puis comparé à la source par la taille et le SHA-256 — on ne se fie pas
+à l'empreinte inscrite par ewfacquire) puis **inscrite comme preuve** du dossier.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from argus.core.hashing import hash_files
 from argus.core.models import Acquisition, Approval, Case, Evidence
 from argus.core.operations import operation
 from argus.forensics import acquire
-from argus.forensics.image import ewf_content_digests, ewf_stored_hashes
+from argus.forensics.image import ewf_stored_hashes
 from argus.services.cases import find_case
 
 VALID_FORMATS = {"ewf", "raw"}
@@ -185,6 +186,16 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         base = f"acq-{_safe(case.number)}-{approval.id}"
         existing = sorted(dest.glob(f"{base}.*"))
         if existing:
+            partiels = [p for p in existing if p.name.endswith(".partiel")]
+            if partiels and len(partiels) == len(existing):
+                # Seuls des « .partiel » subsistent : une acquisition a été interrompue (arrêt brutal).
+                # On le signale et on propose de les retirer, sans les effacer d'office.
+                noms = ", ".join(p.name for p in partiels[:5])
+                raise ValidationError(
+                    f"Une acquisition précédente (« {base} ») a été interrompue et a laissé des fichiers "
+                    f"inachevés dans {dest} ({noms}). ARGUS ne les efface pas de lui-même : vérifiez qu'aucune "
+                    "acquisition n'est en cours sur ce dossier, retirez ces fichiers « .partiel », puis relancez."
+                )
             noms = ", ".join(p.name for p in existing[:5])
             raise ValidationError(
                 f"Acquisition refusée : des fichiers « {base}.* » existent déjà dans {dest} ({noms}). "
@@ -226,11 +237,11 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
                 stored = ewf_stored_hashes(res.out_path)
                 acq.acquired_md5 = (stored.get("md5") or "").lower() or None
                 acq.acquired_sha1 = (stored.get("sha1") or "").lower() or None
-                # Vérification réelle : relire le CONTENU du conteneur et comparer taille + SHA-256 à la
-                # source. ewfacquire inscrit l'empreinte de la source même s'il tronque la fin d'un fichier
-                # non multiple de 512 ; se fier à l'empreinte inscrite masquerait la perte.
-                media_size, media_sha256 = ewf_content_digests(res.out_path)
-                verify_ok = media_size == src.size and media_sha256 == src.sha256
+                # Vérification réelle : acquire_ewf a relu le CONTENU du conteneur (taille + SHA-256) avant
+                # de le renommer ; on compare ces valeurs à la source. ewfacquire inscrit l'empreinte de la
+                # source même s'il tronque la fin d'un fichier non multiple de 512 ; se fier à l'empreinte
+                # inscrite masquerait la perte.
+                verify_ok = res.content_size == src.size and res.content_sha256 == src.sha256
             else:  # raw
                 res = acquire.acquire_raw(source, dest / f"{base}.raw")
                 acq.acquired_md5, acq.acquired_sha1 = src.md5, src.sha1

@@ -51,7 +51,9 @@ def operation(
 
     try:
         yield op
-    except Exception as exc:
+    except (Exception, KeyboardInterrupt) as exc:
+        # KeyboardInterrupt compris : une opération interrompue (Ctrl+C) laisse une trace « echec »
+        # avant que l'interruption ne remonte — pas d'arrêt silencieux sans journal.
         db.rollback()
         detail = str(exc) if isinstance(exc, ArgusError) else f"{type(exc).__name__}: {exc}"
         audit.append(
