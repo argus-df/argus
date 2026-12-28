@@ -102,8 +102,10 @@ class SourceDigests:
 def source_digests(path: Path) -> SourceDigests:
     """Empreintes de la source, calculées en lecture seule et en un seul passage.
 
-    Sert à vérifier l'image produite : pour un RAW, le SHA-256 doit être identique ;
-    pour un E01, les MD5/SHA-1 doivent égaler ceux inscrits par ewfacquire.
+    Sert à vérifier l'image produite : pour un RAW comme pour un E01, la taille et le
+    SHA-256 du contenu doivent être identiques à ceux de la source — l'E01 est relu et
+    décodé (voir `forensics.image.ewf_content_digests`), sans se fier à l'empreinte
+    inscrite par ewfacquire. Les MD5/SHA-1 inscrits dans l'E01 sont aussi journalisés.
     """
     md5, sha1, sha256, sha512, size = (
         hashlib.md5(), hashlib.sha1(), hashlib.sha256(), hashlib.sha512(), 0,

@@ -11,8 +11,9 @@ Premier module qui **crée la preuve d'origine**. Il arrive avec ses garde-fous 
 
 ARGUS **ne garantit pas** le blocage d'écriture matériel : la source est ouverte en
 lecture seule et le bloqueur déclaré par l'opérateur est journalisé. L'image produite
-est revérifiée (RAW : identique octet pour octet ; E01 : empreintes inscrites par
-ewfacquire = empreintes de la source) puis **inscrite comme preuve** du dossier.
+est revérifiée (RAW : identique octet pour octet ; E01 : le contenu du conteneur est
+relu et décodé, puis comparé à la source par la taille et le SHA-256 — on ne se fie pas
+à l'empreinte inscrite par ewfacquire) puis **inscrite comme preuve** du dossier.
 """
 
 from __future__ import annotations
