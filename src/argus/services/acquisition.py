@@ -186,6 +186,16 @@ def run(db: Session, actor: Actor | None, approval_id: int, dest_dir: str | Path
         base = f"acq-{_safe(case.number)}-{approval.id}"
         existing = sorted(dest.glob(f"{base}.*"))
         if existing:
+            partiels = [p for p in existing if p.name.endswith(".partiel")]
+            if partiels and len(partiels) == len(existing):
+                # Seuls des « .partiel » subsistent : une acquisition a été interrompue (arrêt brutal).
+                # On le signale et on propose de les retirer, sans les effacer d'office.
+                noms = ", ".join(p.name for p in partiels[:5])
+                raise ValidationError(
+                    f"Une acquisition précédente (« {base} ») a été interrompue et a laissé des fichiers "
+                    f"inachevés dans {dest} ({noms}). ARGUS ne les efface pas de lui-même : vérifiez qu'aucune "
+                    "acquisition n'est en cours sur ce dossier, retirez ces fichiers « .partiel », puis relancez."
+                )
             noms = ", ".join(p.name for p in existing[:5])
             raise ValidationError(
                 f"Acquisition refusée : des fichiers « {base}.* » existent déjà dans {dest} ({noms}). "

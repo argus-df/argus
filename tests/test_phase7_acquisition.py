@@ -189,6 +189,41 @@ def test_acquire_ewf_nettoie_tous_les_segments_en_cas_d_echec(monkeypatch, tmp_p
     assert not (tmp_path / "acq-CASE-1.E01").exists()
 
 
+def test_acquire_raw_ctrl_c_nettoie_le_partiel(monkeypatch, tmp_path):
+    """Ctrl+C pendant dc3dd : le fichier partiel est supprimé et l'interruption est relancée."""
+    _faux_outil_present(monkeypatch)
+
+    def faux_run(cmd, **k):
+        of = next(a.split("=", 1)[1] for a in cmd if a.startswith("of="))
+        Path(of).write_bytes(b"partiel interrompu")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    cible = tmp_path / "acq-CASE-1.raw"
+    with pytest.raises(KeyboardInterrupt):
+        acquire.acquire_raw(tmp_path / "src.raw", cible)
+    assert not (tmp_path / "acq-CASE-1.raw.partiel").exists() and not cible.exists()
+
+
+def test_acquire_ewf_ctrl_c_nettoie_les_partiels(monkeypatch, tmp_path):
+    """Ctrl+C pendant ewfacquire : tous les segments partiels sont supprimés, interruption relancée."""
+    _faux_outil_present(monkeypatch)
+
+    def faux_run(cmd, **k):
+        base = cmd[cmd.index("-t") + 1]
+        for ext in _SEGMENTS_EWF:
+            Path(f"{base}.{ext}").write_bytes(b"segment")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(acquire.subprocess, "run", faux_run)
+    base = tmp_path / "acq-CASE-1"
+    with pytest.raises(KeyboardInterrupt):
+        acquire.acquire_ewf(
+            tmp_path / "src.raw", base, case_number="CASE", description="d", label="E-01", examiner="exp"
+        )
+    assert not list(tmp_path.glob("acq-CASE-1.partiel.*"))
+
+
 @pytest.mark.skipif(os.name != "posix", reason="modes POSIX (chmod) non significatifs sous Windows")
 def test_restreindre_acces_dossier_cree_en_0700_images_en_0400(tmp_path):
     """Dossier créé par ARGUS : 0700 ; image : lecture seule (0400)."""
@@ -301,6 +336,39 @@ def test_run_refuse_d_ecraser_une_image_existante(workspace, fat16, tmp_path):
         assert cible.read_bytes() == b"contenu anterieur"  # intact : aucun outil n'a été lancé
         last = audit.last_entry(workspace.db)
         assert (last.action, last.outcome) == ("acquisition.run", "echec")
+
+
+def test_run_signale_une_acquisition_interrompue_sans_ecraser(workspace, fat16, tmp_path):
+    """Reste d'un arrêt brutal (« .partiel » seul) : run le signale comme inachevé et propose de le
+    retirer, sans l'effacer d'office — message distinct du refus d'écrasement d'une image finie."""
+    raw, _ = fat16
+    ap = _approved(workspace, raw, "raw", scelle="S-partiel")
+    dest = tmp_path / "sortie"
+    dest.mkdir()
+    partiel = dest / f"acq-{CASE}-{ap.id}.raw.partiel"
+    partiel.write_bytes(b"acquisition interrompue")
+    with pytest.raises(ValidationError, match="interrompue"):
+        acquisition.run(workspace.db, workspace.actor("expert"), ap.id, dest)
+    assert partiel.read_bytes() == b"acquisition interrompue"  # non effacé par ARGUS
+    last = audit.last_entry(workspace.db)
+    assert (last.action, last.outcome) == ("acquisition.run", "echec")
+
+
+def test_run_journalise_une_interruption_ctrl_c(workspace, fat16, tmp_path, monkeypatch):
+    """Ctrl+C pendant l'acquisition : l'interruption est journalisée (echec) puis relancée."""
+    ws, (raw, _) = workspace, fat16
+    ap = _approved(ws, raw, "raw", scelle="S-ctrlc")
+    _faux_outil_present(monkeypatch)
+
+    def interrompu(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(acquire, "acquire_raw", interrompu)
+    with pytest.raises(KeyboardInterrupt):
+        acquisition.run(ws.db, ws.actor("expert"), ap.id, tmp_path / "sortie")
+    last = audit.last_entry(ws.db)
+    assert (last.action, last.outcome) == ("acquisition.run", "echec")
+    assert "KeyboardInterrupt" in last.detail
 
 
 def test_request_refuse_dossier_cloture(workspace, fat16):

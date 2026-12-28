@@ -217,7 +217,13 @@ def acquire_ewf(
         "-N", note or "Acquisition ARGUS DF",
         str(source),
     ]
-    run = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True)
+    except KeyboardInterrupt:
+        # Ctrl+C pendant l'acquisition : supprimer les segments partiels de cette exécution avant de
+        # relancer l'interruption, pour ne pas laisser un reste qui bloquerait ou tromperait une relance.
+        _supprimer(sorted(partiel.parent.glob(f"{partiel.name}.*")))
+        raise
     # Tous les segments de CETTE exécution, extension de 3 caractères : .E01…EZZ, puis .FAA…FZZ, etc.
     # (ne pas se limiter à « .E* » — ewfacquire passe à .FAA après .EZZ, soit après 775 segments).
     produits = sorted(
@@ -265,7 +271,12 @@ def acquire_raw(source: Path, target: Path) -> AcquireResult:
     require_tool("dc3dd")
     partiel = target.with_name(target.name + ".partiel")
     cmd = ["dc3dd", f"if={source}", f"of={partiel}", "hash=md5", "hash=sha1", "hash=sha256"]
-    run = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True)
+    except KeyboardInterrupt:
+        # Ctrl+C pendant l'acquisition : supprimer le fichier partiel avant de relancer l'interruption.
+        _supprimer([partiel])
+        raise
     if run.returncode != 0:
         _supprimer([partiel])
         raise AcquireError(f"dc3dd a échoué (code {run.returncode}) : {(run.stderr or run.stdout).strip()[:500]}")
